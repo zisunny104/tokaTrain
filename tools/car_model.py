@@ -6,13 +6,14 @@ model. One geometry for each state of the doors, and one for the doors shutting 
 With "--preview file.png" a rough picture is drawn as well.
 """
 import json
+import math
 import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
 PACK = Path(__file__).resolve().parent.parent / 'src/main/resources/assets/resource_pack'
-VERSION = [0, 13, 0]
+VERSION = [0, 14, 0]
 
 COLOURS = {
     'body': (214, 218, 222), 'stripe': (36, 84, 160), 'roof': (66, 70, 78), 'door': (224, 122, 40),
@@ -27,6 +28,8 @@ GLASS_ALPHA = 120
 NAMES = list(COLOURS)
 
 cubes = []
+# cubes turned about x, by their place in the list: pivot and degrees
+tilts = {}
 
 
 def box(colour, x0, x1, y0, y1, z0, z1):
@@ -165,22 +168,37 @@ def car(open_right=False, open_left=False, head=False):
     indicators(open_right, open_left)
 
 
+def arm(x0, x1, y0, z0, y1, z1, thick=1.6):
+    """A straight bar from one height and place along the car to another, turned about its middle."""
+    y, z, length = (y0 + y1) / 2, (z0 + z1) / 2, math.hypot(y1 - y0, z1 - z0)
+    # a positive turn about x lifts the +z end
+    angle = math.degrees(math.atan2(y1 - y0, z1 - z0))
+    angle = angle - 180 if angle > 90 else angle + 180 if angle < -90 else angle
+    box('wheel', x0, x1, y - thick / 2, y + thick / 2, z - length / 2, z + length / 2)
+    tilts[len(cubes) - 1] = ((0, y, z), round(angle, 3))
+
+
 def pantograph():
-    """A single folded-diamond current collector near one end of the roof, built in steps rather than turned boxes."""
+    """A single folded-diamond current collector near one end of the roof: two straight arms on each side."""
     cubes.clear()
     middle = 66
     box('frame', -10, 10, 49, 51, middle - 12, middle + 12)
     both('inside', 7, 9, 51, 53, middle - 9, middle - 6)
     both('inside', 7, 9, 51, 53, middle + 6, middle + 9)
     box('frame', -9, 9, 53, 54, middle - 10, middle + 10)
-    steps = 10
-    for i in range(steps):
-        # lower arm out to the knee, upper arm back over the middle
-        for y, z in ((54 + i * 1.2, middle - 6 + i * 1.6), (66 + i * 1.2, middle + 10 - i * 1.6)):
-            box('wheel', -1, 1, y, y + 2, z - 1, z + 1)
-    box('wheel', -14, 14, 78, 79.5, middle - 7, middle - 5)
-    box('wheel', -14, 14, 78, 79.5, middle - 3, middle - 1)
-    both('wheel', 14, 17, 76.5, 78, middle - 7, middle - 1)
+    foot, knee, head = (54.5, middle - 6), (66, middle + 10), (78, middle - 6)
+    for sign in (-1, 1):
+        x0, x1 = sorted((sign * 4, sign * 5.6))
+        arm(x0, x1, *foot, *knee)
+        arm(x0, x1, *knee, *head)
+    # the joints
+    for y, z in (foot, knee, head):
+        box('wheel', -6, 6, y - 1, y + 1, z - 1, z + 1)
+    # the head: two contact strips along the width, joined at their ends
+    box('wheel', -14, 14, 78.5, 80, middle - 9, middle - 7)
+    box('wheel', -14, 14, 78.5, 80, middle - 5, middle - 3)
+    both('wheel', 14, 16, 77, 80, middle - 9, middle - 3)
+    box('wheel', -1, 1, 77.5, 78.5, middle - 9, middle - 3)
 
 
 def indicators(open_right, open_left):
@@ -250,14 +268,16 @@ def pack():
     faces = ('north', 'south', 'east', 'west', 'up', 'down')
     shapes = []
     for name, build in GEOMETRIES.items():
+        tilts.clear()
         build()
         shapes.append({'description': {'identifier': 'geometry.toka_car_' + name, 'texture_width': 64, 'texture_height': 64,
                                        'visible_bounds_width': 16, 'visible_bounds_height': 6,
                                        'visible_bounds_offset': [0, 1, 0]},
                        'bones': [{'name': bone, 'pivot': [0, 0, 0], 'cubes': [
-                           {'origin': list(origin), 'size': list(size),
+                           {**({'pivot': list(tilts[i][0]), 'rotation': [tilts[i][1], 0, 0]} if i in tilts else {}),
+                            'origin': list(origin), 'size': list(size),
                             'uv': {f: {'uv': uv(c), 'uv_size': [8, 8]} for f in faces}}
-                           for c, origin, size in cubes if (c == 'glass') == (bone == 'glass')]}
+                           for i, (c, origin, size) in enumerate(cubes) if (c == 'glass') == (bone == 'glass')]}
                            for bone in ('car', 'glass')]})
     write('models/entity/toka_car.geo.json', {'format_version': '1.12.0', 'minecraft:geometry': shapes})
     texture = Image.new('RGBA', (64, 64), (0, 0, 0, 0))
