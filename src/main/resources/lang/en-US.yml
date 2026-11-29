@@ -4,7 +4,7 @@ help:
     - "§7Right click a §f[train] §7sign to call a train; sneak to leave."
     - "§e/train list §7- §bRoutes and running trains"
   admin:
-    - "§7Sign: line 1 train, line 2 cars, line 3 side N/S/E/W (optional), line 4 route (optional)"
+    - "§7Sign: line 1 train, line 2 cars, line 3 to N/S/E/W (optional), line 4 route (optional)"
     - "§e/train bind §7- §bStand on a rail, then right click a sign to set where it stops"
     - "§e/train record start <name> [free] §7- §bWalk the route to record it (free = no rails)"
     - "§e/train record stop <seconds> §7- §bMark a station here"
@@ -23,6 +23,8 @@ sign:
   bindNow: "§eRight click the train sign to bind."
   bound: "§aThe sign stops trains at ${0} ${1} ${2}"
 result:
+  HERE: "§eThe train is already here."
+  NO_SIDE: "§cNo direction: write N, S, E or W on line 3."
   OK: "§aThe train is on its way."
   NO_RAIL: "§cThere is no rail nearby."
   TOO_SHORT: "§cThe track is too short for that many cars."
@@ -55,7 +57,7 @@ fare:
 face:
   title: "§1[Train]"
   cars: "§0${0} cars"
-  from: "§0From ${0}"
+  to: "§0To ${0}"
   route: "§0Route ${0}"
   here: "§0Departs here"
   fare: "§2Fare ${0}"

@@ -51,6 +51,16 @@ public class TrackTest {
         assertEquals(0, line.yaw(1), 1e-9);
     }
 
+    @Test public void headingComesFromTheSignOrTheEndOfTheLine() {
+        var a = rail(0, 0, 0, 1);
+        rail(1, 0, 0, 1);
+        assertEquals(Track.Side.EAST, Signs.heading(rails, a, null, null));
+        assertEquals(Track.Side.WEST, Signs.heading(rails, a, Track.Side.WEST, null));
+        rail(-1, 0, 0, 1);
+        assertNull(Signs.heading(rails, a, null, null));
+        assertEquals(Track.Side.EAST, Trains.sideToward(rails, a, Track.Side.EAST));
+    }
+
     @Test public void signText() {
         assertEquals(Track.Side.NORTH, Signs.side("北"));
         assertNull(Signs.side(""));

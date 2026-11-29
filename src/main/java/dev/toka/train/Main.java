@@ -29,6 +29,7 @@ public final class Main extends PluginBase {
         getServer().getPluginManager().registerEvents(new Fares(this), this);
         getServer().getScheduler().scheduleRepeatingTask(this, trains::tick, 1);
         getServer().getScheduler().scheduleRepeatingTask(this, recorder::tick, 4);
+        getServer().getScheduler().scheduleRepeatingTask(this, signs::poll, 5);
     }
 
     @Override

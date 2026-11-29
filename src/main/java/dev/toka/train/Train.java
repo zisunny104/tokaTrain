@@ -14,6 +14,15 @@ final class Train {
     static final double SPACING = 1.5;
     private static final int END_TICKS = 100;
 
+    /** 0 not a powered rail, 1 a powered rail without power, 2 with power. */
+    interface Power {
+        int at(Track.Pos pos);
+    }
+
+    private final Power power;
+    private boolean held;
+    private double start;
+
     final Level level;
     final String route;
     private final Line line;
@@ -27,7 +36,8 @@ final class Train {
     private double head;
     private int waiting, ended, blocked, unseen;
 
-    Train(Level level, String route, Line line, List<Track.Pos> blocks, Track.Rails rails, int extendLimit) {
+    Train(Level level, String route, Line line, List<Track.Pos> blocks, Track.Rails rails, int extendLimit, Power power) {
+        this.power = power;
         this.level = level;
         this.route = route;
         this.line = line;
@@ -58,6 +68,7 @@ final class Train {
         }
         // The stop the head is already on is waited at first.
         takeStop(-1, head);
+        start = head;
         place();
         return true;
     }
@@ -79,6 +90,17 @@ final class Train {
         if (ridden()) carts.forEach(cart -> cart.broken = false);
         // One car gone takes the whole train with it.
         if (carts.isEmpty() || carts.stream().anyMatch(cart -> cart.closed || cart.broken)) return false;
+        // A powered rail under the head holds the train while it has no power, and sends it off when power comes.
+        if (power != null && blocks != null) {
+            int state = power.at(blocks.get(Math.min(blocks.size() - 1, line.indexAt(head + 0.5))));
+            if (state == 1) {
+                held = true;
+                if (waiting > 0) waiting--;
+                return true;
+            }
+            if (held && state == 2) waiting = 0;
+            held = false;
+        }
         if (waiting > 0) {
             waiting--;
             return true;
@@ -114,10 +136,19 @@ final class Train {
         }
     }
 
+    /** Whether the train has gone more than a few blocks from where it was made. */
+    boolean departed() {
+        return head - start > 4;
+    }
+
     private boolean occupies(Line.Point point) {
+        return near(point, 1);
+    }
+
+    boolean near(Line.Point point, double distance) {
         for (TrainCart cart : carts) {
             double dx = cart.x - point.x(), dy = cart.y - point.y(), dz = cart.z - point.z();
-            if (dx * dx + dy * dy + dz * dz < 1) return true;
+            if (dx * dx + dy * dy + dz * dz < distance * distance) return true;
         }
         return false;
     }

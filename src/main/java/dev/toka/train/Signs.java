@@ -22,7 +22,7 @@ final class Signs implements Listener {
     static final int TYPE = 51;
     private static final String BOUND = "tokaTrainAt";
 
-    /** @param side where the train comes from, or null; @param route a recorded route, or empty */
+    /** @param side where the train is to go, or null; @param route a recorded route, or empty */
     record Code(int cars, Track.Side side, String route) {
         /** The cars, then a side and a route in either order, both optional: "3", "3,北", "3,,loop". Null when it is not of that form. */
         static Code parse(String text) {
@@ -46,6 +46,7 @@ final class Signs implements Listener {
     private final Main plugin;
     private final Map<UUID, Track.Pos> binding = new HashMap<>();
     private final Map<UUID, Long> used = new HashMap<>();
+    private final Map<String, Boolean> signal = new HashMap<>();
     private Class<?> api;
 
     Signs(Main plugin) {
@@ -115,7 +116,7 @@ final class Signs implements Listener {
         Code code = Code.parse((String) read(record, "code"));
         if (code == null || code.cars() > plugin.trains().maxCars()) return null;
         String where = !code.route().isEmpty() ? plugin.text("face.route", code.route())
-                : code.side() != null ? plugin.text("face.from", plugin.text("face." + code.side().name())) : plugin.text("face.here");
+                : code.side() != null ? plugin.text("face.to", plugin.text("face." + code.side().name())) : plugin.text("face.here");
         return new String[]{plugin.text("face.title"), plugin.text("face.cars", code.cars()), where,
                 plugin.text("face.fare", plugin.getConfig().getLong("fare.price", 5))};
     }
@@ -147,15 +148,65 @@ final class Signs implements Listener {
         used.put(player.getUniqueId(), now);
         Code code = Code.parse((String) read(record, "code"));
         if (code == null) return false;
-        Trains.Result result;
-        if (!code.route().isEmpty()) {
-            result = plugin.trains().run(code.route(), code.cars());
-        } else {
-            Track.Pos stop = rail(sign, level, at);
-            result = stop == null ? Trains.Result.NO_RAIL : plugin.trains().call(level, stop, code.side(), facing(player), code.cars());
-        }
-        plugin.tell(player, "result." + result.name());
+        plugin.tell(player, "result." + send(code, sign, level, at, player).name());
         return true;
+    }
+
+    /** @param player who clicked, or null for a redstone signal */
+    private Trains.Result send(Code code, BlockEntitySign sign, Level level, Track.Pos at, Player player) {
+        if (!code.route().isEmpty()) return plugin.trains().run(code.route(), code.cars());
+        Track.Pos stop = rail(sign, level, at);
+        if (stop == null) return Trains.Result.NO_RAIL;
+        Track.Side onward = heading(Trains.rails(level), stop, code.side(), player);
+        return onward == null ? Trains.Result.NO_SIDE : plugin.trains().call(level, stop, onward, code.cars());
+    }
+
+    /**
+     * The side the train leaves to: the one on the sign; else the only one at the end of a line; else where the player
+     * looks; else, looking across the track, away from where the player stands. Null when nothing decides it.
+     */
+    static Track.Side heading(Track.Rails rails, Track.Pos stop, Track.Side written, Player player) {
+        if (written != null) return written;
+        var open = java.util.Arrays.stream(Track.Side.values()).filter(side -> Track.neighbour(rails, stop, side) != null).toList();
+        if (open.size() == 1) return open.get(0);
+        if (player == null || open.isEmpty()) return null;
+        Track.Side looking = facing(player.getYaw());
+        if (open.contains(looking)) return looking;
+        double dx = player.x - (stop.x() + 0.5), dz = player.z - (stop.z() + 0.5);
+        return open.stream().min(java.util.Comparator.comparingDouble(side -> side.dx * dx + side.dz * dz)).orElse(null);
+    }
+
+    /** Looks for a redstone signal reaching the train signs; only the moment it comes on calls a train. */
+    void poll() {
+        if (api == null) return;
+        try {
+            Object registry = api.getMethod("getRegistry").invoke(null);
+            for (Object record : (Iterable<?>) registry.getClass().getMethod("records").invoke(registry)) {
+                if ((Integer) read(record, "type") != TYPE) continue;
+                Level level = plugin.getServer().getLevelByName((String) read(record, "world"));
+                if (level == null) continue;
+                var at = new Track.Pos((Integer) read(record, "x"), (Integer) read(record, "y"), (Integer) read(record, "z"));
+                if (level.getChunkIfLoaded(at.x() >> 4, at.z() >> 4) == null) continue;
+                var place = new Vector3(at.x(), at.y(), at.z());
+                if (!(level.getBlockEntityIfLoaded(place) instanceof BlockEntitySign sign)) continue;
+                boolean now = powered(level, place);
+                Boolean before = signal.put((String) read(record, "world") + " " + at, now);
+                if (!now || before == null || before) continue;
+                Code code = Code.parse((String) read(record, "code"));
+                if (code != null) send(code, sign, level, at, null);
+            }
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
+            plugin.getLogger().warning("redstone: " + error);
+        }
+    }
+
+    /** Power at the sign, at the block under it, or at the block a wall sign hangs on. */
+    private static boolean powered(Level level, Vector3 place) {
+        if (level.isBlockPowered(place) || level.isBlockPowered(place.add(0, -1, 0))) return true;
+        var block = level.getBlock(place);
+        if (!(block instanceof cn.nukkit.block.BlockWallSign)) return false;
+        int facing = block.getDamage() & 7;
+        return facing >= 2 && facing <= 5 && level.isBlockPowered(place.getSideVec(cn.nukkit.math.BlockFace.fromIndex(facing).getOpposite()));
     }
 
     /** The bound rail of the sign, else the nearest rail around it. */
@@ -177,8 +228,8 @@ final class Signs implements Listener {
         return best;
     }
 
-    private static Track.Side facing(Player player) {
-        double yaw = (player.getYaw() % 360 + 360) % 360;
+    private static Track.Side facing(double degrees) {
+        double yaw = (degrees % 360 + 360) % 360;
         if (yaw >= 45 && yaw < 135) return Track.Side.WEST;
         if (yaw >= 135 && yaw < 225) return Track.Side.NORTH;
         if (yaw >= 225 && yaw < 315) return Track.Side.EAST;

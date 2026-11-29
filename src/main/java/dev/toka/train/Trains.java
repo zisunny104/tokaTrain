@@ -13,7 +13,7 @@ import java.util.Map;
 
 /** The running trains: calling, route departures and the per tick driving. */
 final class Trains {
-    enum Result { OK, NO_RAIL, TOO_SHORT, FULL, NO_ROUTE, NO_WORLD }
+    enum Result { OK, HERE, NO_SIDE, NO_RAIL, TOO_SHORT, FULL, NO_ROUTE, NO_WORLD }
 
     private final Main plugin;
     private final List<Train> trains = new ArrayList<>();
@@ -58,46 +58,57 @@ final class Trains {
         return (int) Math.ceil((cars - 1) * Train.SPACING) + 1;
     }
 
-    /**
-     * A train on the rail at {@code stop}.
-     *
-     * @param from  the side it arrives from; null puts it there at once
-     * @param onward the side it leaves to when it is put there at once
-     */
-    Result call(Level level, Track.Pos stop, Track.Side from, Track.Side onward, int count) {
+    /** A train on the rail at {@code stop}, put there at once and leaving toward {@code onward}. */
+    Result call(Level level, Track.Pos stop, Track.Side onward, int count) {
         if (trains.size() >= setting("max-trains", 16, 1, 64)) return Result.FULL;
         Track.Rails rails = rails(level);
         if (rails.shape(stop.x(), stop.y(), stop.z()) < 0) return Result.NO_RAIL;
-        List<Track.Pos> ends = Track.neighbours(rails, stop);
-        if (ends.isEmpty()) return Result.TOO_SHORT;
+        if (Track.neighbours(rails, stop).isEmpty()) return Result.TOO_SHORT;
+        if (waiting(level, stop)) return Result.HERE;
         int cars = Math.max(1, Math.min(maxCars(), count));
         int length = needed(cars);
-        // The side behind the train: where it comes from, else away from where it is to go.
-        Track.Side behind = from != null ? sideToward(rails, stop, from) : sideToward(rails, stop, onward == null ? Track.Side.SOUTH : onward.opposite());
-        int approach = from != null ? setting("arrive-distance", 24, 4, 96) + length : length / 2 + 1;
-        List<Track.Pos> back = new ArrayList<>(Track.trace(rails, stop, behind, approach));
-        Collections.reverse(back);
-        List<Track.Pos> blocks = new ArrayList<>(back);
-        for (Track.Side side : Track.Side.values()) {
-            if (side == behind || Track.neighbour(rails, stop, side) == null) continue;
-            List<Track.Pos> ahead = Track.trace(rails, stop, side, length / 2 + 2);
-            blocks.addAll(ahead.subList(1, ahead.size()));
-            break;
-        }
+        Track.Side ahead = sideToward(rails, stop, onward);
+        // The cars stand behind the stop, on the side away from where they are to go.
+        Track.Side behind = null;
+        for (Track.Side side : Track.Side.values())
+            if (side != ahead && Track.neighbour(rails, stop, side) != null) behind = side;
+        List<Track.Pos> blocks = new ArrayList<>(behind == null ? List.of(stop) : Track.trace(rails, stop, behind, length / 2 + 1));
+        Collections.reverse(blocks);
+        int at = blocks.size() - 1;
+        List<Track.Pos> forward = Track.trace(rails, stop, ahead, length + 1);
+        blocks.addAll(forward.subList(1, forward.size()));
         if (blocks.size() < length) return Result.TOO_SHORT;
         Line line = line(rails, blocks);
-        Train train = new Train(level, null, line, blocks, rails, setting("max-length", 1000, 16, 10000));
+        Train train = new Train(level, null, line, blocks, rails, setting("max-length", 1000, 16, 10000), powered(level));
         // The head stops half a train past the sign, so the middle of the train is next to it.
-        double middle = Math.min(line.length(), line.distanceOf(back.size() - 1) + (cars - 1) * Train.SPACING / 2);
+        double middle = Math.min(line.length(), line.distanceOf(at) + (cars - 1) * Train.SPACING / 2);
         train.stop(Math.max(middle, (cars - 1) * Train.SPACING), setting("boarding-seconds", 15, 3, 600) * 20);
         return add(train, cars);
     }
 
-    /** The connected side of the rail closest to the wanted one: curves do not have every side. */
-    private static Track.Side sideToward(Track.Rails rails, Track.Pos at, Track.Side wanted) {
+    /** Whether a train already stands at the rail. */
+    private boolean waiting(Level level, Track.Pos stop) {
+        var point = new Line.Point(stop.x() + 0.5, stop.y(), stop.z() + 0.5);
+        return trains.stream().anyMatch(train -> train.level == level && train.near(point, 2.5));
+    }
+
+    /** What powered rails say to a train, or null when they are to be ignored. */
+    private Train.Power powered(Level level) {
+        if (!plugin.getConfig().getBoolean("powered-rails", true)) return null;
+        return pos -> {
+            BaseFullChunk chunk = (BaseFullChunk) level.getChunkIfLoaded(pos.x() >> 4, pos.z() >> 4);
+            if (chunk == null || chunk.getBlockId(pos.x() & 15, pos.y(), pos.z() & 15) != Block.POWERED_RAIL) return 0;
+            return (chunk.getBlockData(pos.x() & 15, pos.y(), pos.z() & 15) & 8) != 0 ? 2 : 1;
+        };
+    }
+
+    /** The wanted side if the rail goes that way, else one it does go: curves and ends do not have every side. */
+    static Track.Side sideToward(Track.Rails rails, Track.Pos at, Track.Side wanted) {
         if (Track.neighbour(rails, at, wanted) != null) return wanted;
         for (Track.Side side : Track.Side.values())
             if (side != wanted.opposite() && Track.neighbour(rails, at, side) != null) return side;
+        for (Track.Side side : Track.Side.values())
+            if (Track.neighbour(rails, at, side) != null) return side;
         return wanted;
     }
 
@@ -106,6 +117,7 @@ final class Trains {
         Routes.Route route = plugin.routes().get(name);
         if (route == null) return Result.NO_ROUTE;
         if (trains.size() >= setting("max-trains", 16, 1, 64)) return Result.FULL;
+        if (trains.stream().anyMatch(t -> name.equals(t.route) && !t.departed())) return Result.HERE;
         Level level = plugin.getServer().getLevelByName(route.world());
         if (level == null) return Result.NO_WORLD;
         Track.Pos first = route.points().get(0);
@@ -114,7 +126,7 @@ final class Trains {
         Line line = line(rails, route.points());
         int cars = Math.max(1, Math.min(maxCars(), count));
         if (line.length() < (cars - 1) * Train.SPACING) return Result.TOO_SHORT;
-        Train train = new Train(level, name, line, route.rails() ? route.points() : null, rails, 0);
+        Train train = new Train(level, name, line, route.rails() ? route.points() : null, rails, 0, route.rails() ? powered(level) : null);
         route.stops().forEach((index, seconds) -> {
             if (index >= 0 && index < line.size()) train.stop(Math.max(line.distanceOf(index), (cars - 1) * Train.SPACING), seconds * 20);
         });

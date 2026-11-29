@@ -6,8 +6,8 @@ max-cars: 8
 max-trains: 16
 # 到站後等乘客上車的秒數。
 boarding-seconds: 15
-# 指定來向時，從幾格外開過來。
-arrive-distance: 24
+# 充能鐵軌控制停車與發車：車頭下的充能鐵軌沒通電就停著，通電就走。false 則當一般鐵軌。
+powered-rails: true
 # 沒有路線的列車往前最多行駛幾格。
 max-length: 1000
 # 沒有乘客、這個距離內也沒有玩家超過幾秒，就收回列車。定時發車也只在這個距離內有玩家時進行。
