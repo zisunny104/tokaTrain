@@ -67,6 +67,14 @@ face:
   SOUTH: "S（南）"
   WEST: "W（西）"
   EAST: "E（東）"
+desk:
+  title: "駕駛台"
+  content: "選擇要操作的車門（以車頭方向為準）。"
+  left: "開左側車門"
+  right: "開右側車門"
+  both: "兩側都開"
+  close: "關閉車門"
+  seated: "§a已坐上駕駛座，右鍵操作台開關車門，潛行起身。"
 car:
   OK: "§a完成。"
   EXISTS: "§c已經有一節車了，先 /train car remove。"

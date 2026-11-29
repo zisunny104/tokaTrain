@@ -67,6 +67,14 @@ face:
   SOUTH: "S"
   WEST: "W"
   EAST: "E"
+desk:
+  title: "Driver desk"
+  content: "Doors, left and right as facing the head."
+  left: "Open left doors"
+  right: "Open right doors"
+  both: "Open both"
+  close: "Close doors"
+  seated: "§aDriving seat: click the desk for the doors, sneak to get up."
 car:
   OK: "§aDone."
   EXISTS: "§cA car is already there, /train car remove first."

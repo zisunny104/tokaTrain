@@ -16,7 +16,11 @@
     "right": "geometry.toka_car_right",
     "both": "geometry.toka_car_both",
     "cover": "geometry.toka_car_cover",
-    "tail": "geometry.toka_car_tail"
+    "tail": "geometry.toka_car_tail",
+    "head": "geometry.toka_car_head",
+    "head_left": "geometry.toka_car_head_left",
+    "head_right": "geometry.toka_car_head_right",
+    "head_both": "geometry.toka_car_head_both"
    },
    "render_controllers": [
     "controller.render.toka_car"

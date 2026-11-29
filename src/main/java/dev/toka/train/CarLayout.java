@@ -58,7 +58,10 @@ final class CarLayout {
         };
     }
 
-    /** A set of cars one behind the other; the way through is shut at the two outer ends. */
+    /**
+     * A set of cars one behind the other; the way through is shut at the two outer ends. The head is the end the set is
+     * counted from: there the seats face it, and the driver has a desk on the left.
+     */
     static List<Cell> cells(Track.Side heading, int cars) {
         Track.Side right = right(heading);
         List<Cell> cells = new ArrayList<>();
@@ -75,7 +78,11 @@ final class CarLayout {
                     if (across == 0 && !end) cells.add(new Cell(x, y, z, 0, 0, 0));
                     else if (connection) cells.add(new Cell(x, y, z, CONCRETE, BLUE, 0));
                     else if (door(along)) cells.add(new Cell(x, y, z, DOOR, panel(outward), across));
-                    else if (y == 1) cells.add(new Cell(x, y, z, SEAT, back(outward), 0));
+                    else if (y == 1 && step <= 2) {
+                        // Forward is against the heading, so the driver's left is the right of the heading.
+                        if (step == 1 && across == 1) cells.add(new Cell(x, y, z, CONCRETE, BLACK, 0));
+                        else cells.add(new Cell(x, y, z, SEAT, back(heading), 0));
+                    } else if (y == 1) cells.add(new Cell(x, y, z, SEAT, back(outward), 0));
                     else cells.add(new Cell(x, y, z, WINDOW, panel(outward), 0));
                 }
             }

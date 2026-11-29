@@ -15,6 +15,8 @@ public final class CarSeat extends CarModel implements EntityRideable {
     /** Where somebody getting up is put. */
     private final Vector3 aisle;
     private final float height;
+    /** Whether this is the chair of the driver. */
+    boolean driver;
 
     CarSeat(Plugin plugin, FullChunk chunk, CompoundTag nbt, Vector3 aisle, float height) {
         super(chunk, nbt);

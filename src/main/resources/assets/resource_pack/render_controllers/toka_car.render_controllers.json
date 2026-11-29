@@ -10,7 +10,11 @@
       "Geometry.right",
       "Geometry.both",
       "Geometry.cover",
-      "Geometry.tail"
+      "Geometry.tail",
+      "Geometry.head",
+      "Geometry.head_left",
+      "Geometry.head_right",
+      "Geometry.head_both"
      ]
     }
    },

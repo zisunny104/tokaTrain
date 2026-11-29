@@ -8,7 +8,11 @@ import cn.nukkit.event.Listener;
 import cn.nukkit.event.block.BlockBreakEvent;
 import cn.nukkit.event.block.BlockPlaceEvent;
 import cn.nukkit.event.entity.EntityExplodeEvent;
+import cn.nukkit.event.player.PlayerFormRespondedEvent;
 import cn.nukkit.event.player.PlayerInteractEvent;
+import cn.nukkit.form.element.ElementButton;
+import cn.nukkit.form.response.FormResponseSimple;
+import cn.nukkit.form.window.FormWindowSimple;
 import cn.nukkit.level.Level;
 import cn.nukkit.math.Vector3;
 import cn.nukkit.utils.Config;
@@ -39,6 +43,9 @@ final class StandingCar implements Listener {
     /** Counts the door changes, so that doors somebody else has moved since are not shut by an earlier click. */
     private int doorChange;
     private final Map<String, Integer> clicked = new HashMap<>();
+    private static final String[] DESK = {"left", "right", "both", "close"};
+    /** Who each desk form that is open belongs to. */
+    private final Map<Integer, String> desks = new HashMap<>();
     /** The blocks of the standing car by position. */
     private final Map<Track.Pos, CarLayout.Cell> cells = new HashMap<>();
     /** The rails the floor stands in for, to be put back. */
@@ -259,7 +266,9 @@ final class StandingCar implements Listener {
             var position = new Vector3(place.origin().x() + heading.dx * middle + 0.5, place.origin().y() + 1,
                     place.origin().z() + heading.dz * middle + 0.5);
             if (level.getChunkIfLoaded(position.getFloorX() >> 4, position.getFloorZ() >> 4) == null) continue;
-            skin(level, position, yaw(heading), open);
+            // The head car looks toward the head, which swaps which of its sides the door bits mean.
+            if (i == 0) skin(level, position, yaw(heading.opposite()), CarModel.HEAD + ((open & 1) << 1 | (open & 2) >> 1));
+            else skin(level, position, yaw(heading), open);
             if (i == 0) skin(level, position, yaw(heading.opposite()), CarModel.FRONT);
             if (i == place.cars() - 1) skin(level, position, yaw(heading), CarModel.BACK);
         }
@@ -308,13 +317,20 @@ final class StandingCar implements Listener {
         Player player = event.getPlayer();
         int now = plugin.getServer().getTick();
         Integer last = clicked.put(player.getName(), now);
-        if (last != null && now - last < 8 || player.riding != null || player.isSneaking()) return;
+        if (last != null && now - last < 8 || player.isSneaking()) return;
         Block block = event.getBlock();
         var pos = new Track.Pos(block.getFloorX(), block.getFloorY(), block.getFloorZ());
         CarLayout.Cell original = original(pos);
         if (original == null) return;
-        if (original.side() != 0) clickDoor(original.side());
-        else if (CarLayout.bench(original) && inside(player)) sit(player, pos);
+        // The driver works the doors from the desk or the chair.
+        int spot = driverSpot(pos);
+        if (player.riding instanceof CarSeat seat && seat.driver) {
+            if (spot != 0) desk(player);
+        } else if (player.riding == null) {
+            if (original.side() != 0) clickDoor(original.side());
+            else if (spot != 0 && inside(player)) sit(player, driverChair(), true);
+            else if (CarLayout.bench(original) && inside(player)) sit(player, pos, false);
+        }
     }
 
     /** The block of the car as it would be seen, also where an entity hides it. */
@@ -327,6 +343,43 @@ final class StandingCar implements Listener {
 
     private boolean inside(Player player) {
         return cells.containsKey(new Track.Pos(player.getFloorX(), (int) Math.floor(player.y + 0.1), player.getFloorZ()));
+    }
+
+    /** The chair of the driver: second block of the body, on the right of the heading. */
+    private Track.Pos driverChair() {
+        Track.Side heading = place.heading(), right = CarLayout.right(heading);
+        return new Track.Pos(place.origin().x() + heading.dx * 2 + right.dx, place.origin().y() + 1,
+                place.origin().z() + heading.dz * 2 + right.dz);
+    }
+
+    /** Not 0 for a block of the driver's place, the chair or the desk before it. */
+    private int driverSpot(Track.Pos pos) {
+        Track.Pos chair = driverChair();
+        Track.Side heading = place.heading();
+        if (pos.equals(chair)) return 1;
+        return pos.equals(new Track.Pos(chair.x() - heading.dx, chair.y(), chair.z() - heading.dz)) ? 2 : 0;
+    }
+
+    private void desk(Player player) {
+        var window = new FormWindowSimple(plugin.text("desk.title"), plugin.text("desk.content"));
+        for (String button : DESK) window.addButton(new ElementButton(plugin.text("desk." + button)));
+        desks.put(player.showFormWindow(window), player.getName());
+    }
+
+    @EventHandler
+    public void onDesk(PlayerFormRespondedEvent event) {
+        Player player = event.getPlayer();
+        if (!desks.remove(event.getFormID(), player.getName())) return;
+        if (!(event.getResponse() instanceof FormResponseSimple response)) return;
+        if (place == null || !(player.riding instanceof CarSeat seat && seat.driver)) return;
+        // Left and right as the driver sees them: the other way round from the heading.
+        switch (response.getClickedButtonId()) {
+            case 0 -> doors(1, true);
+            case 1 -> doors(-1, true);
+            case 2 -> doors(0, true);
+            case 3 -> doors(0, false);
+            default -> { }
+        }
     }
 
     private void clickDoor(int side) {
@@ -357,7 +410,7 @@ final class StandingCar implements Listener {
         return false;
     }
 
-    private void sit(Player player, Track.Pos bench) {
+    private void sit(Player player, Track.Pos bench, boolean driver) {
         if (!CarModel.registered()) return;
         seats.removeIf(seat -> seat.closed);
         for (CarSeat seat : seats)
@@ -370,6 +423,8 @@ final class StandingCar implements Listener {
         var chunk = player.getLevel().getChunk(bench.x() >> 4, bench.z() >> 4, false);
         var seat = new CarSeat(plugin, chunk, cn.nukkit.entity.Entity.getDefaultNBT(position), aisle,
                 (float) plugin.getConfig().getDouble("seat-height", 1.5));
+        seat.driver = driver;
+        if (driver) plugin.tell(player, "desk.seated");
         seat.spawnToAll();
         seats.add(seat);
         seat.mountEntity(player);

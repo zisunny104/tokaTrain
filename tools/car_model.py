@@ -12,7 +12,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 PACK = Path(__file__).resolve().parent.parent / 'src/main/resources/assets/resource_pack'
-VERSION = [0, 9, 0]
+VERSION = [0, 10, 0]
 
 COLOURS = {
     'body': (214, 218, 222), 'stripe': (36, 84, 160), 'roof': (66, 70, 78), 'door': (224, 122, 40),
@@ -39,7 +39,7 @@ def both(colour, x0, x1, y0, y1, z0, z1):
     box(colour, -x1, -x0, y0, y1, z0, z1)
 
 
-def wall(z0, z1, windows):
+def wall(z0, z1, windows, bench=True):
     """A stretch of side wall between doors: panel, stripe, windows between pillars, top."""
     both('body', 22, 24, 0, 10, z0, z1)
     both('stripe', 22, 24, 10, 14, z0, z1)
@@ -51,6 +51,8 @@ def wall(z0, z1, windows):
         both('body', 22, 24, 18, 33, start, start + 3)
         if i < windows:
             both('glass', 22.7, 23.3, 18, 33, start + 3, start + 3 + pane)
+    if not bench:
+        return
     # bench along the wall, with its back, and a pole at either end
     both('seat', 13, 22, 5, 8, z0 + 2, z1 - 2)
     both('seat', 20, 22, 8, 17, z0 + 2, z1 - 2)
@@ -86,7 +88,26 @@ def doors(z0, open_right, open_left):
             box('frame', x0, x1, 0, 36, z0 + 15.5, z0 + 16.5)
 
 
-def car(open_right=False, open_left=False):
+def cab():
+    """
+    The front of the head car: a chair on each side facing forward, behind the windows of the end wall, and a low desk
+    before the left one, the driver's.
+    """
+    for sign in (-1, 1):
+        def side(colour, x0, x1, y0, y1, z0, z1):
+            box(colour, *sorted((sign * x0, sign * x1)), y0, y1, z0, z1)
+        side('frame', 14, 18, 0, 5, -66, -62)
+        side('seat', 11, 21, 5, 8, -70, -59)
+        side('seat', 11, 21, 8, 21, -61, -58)
+    # the left of a model looking toward -z is +x
+    box('frame', 10, 22, 0, 13, -88, -82)
+    box('roof', 9, 22, 13, 15, -88, -79)
+    box('signal', 12, 14, 15, 15.6, -84, -82)
+    box('tail', 16, 18, 15, 15.6, -84, -82)
+    box('light', 19, 21, 15, 15.6, -84, -82)
+
+
+def car(open_right=False, open_left=False, head=False):
     cubes.clear()
     box('floor', -24, 24, -4, 0, -88, 88)
     box('frame', -21, 21, -9, -4, -94, 94)
@@ -94,7 +115,9 @@ def car(open_right=False, open_left=False):
         box('frame', -17, 17, -13, -9, centre - 16, centre + 16)
         for axle in (centre - 9, centre + 9):
             both('wheel', 14, 17, -16, -8, axle - 4, axle + 4)
-    wall(-88, -56, 2)
+    wall(-88, -56, 2, bench=not head)
+    if head:
+        cab()
     wall(-24, 24, 3)
     wall(56, 88, 2)
     doors(-56, open_right, open_left)
@@ -159,7 +182,9 @@ def cover(lamp='light'):
 
 GEOMETRIES = {'closed': lambda: car(), 'left': lambda: car(open_left=True), 'right': lambda: car(open_right=True),
               'both': lambda: car(True, True), 'cover': cover,
-              'tail': lambda: cover('tail')}
+              'tail': lambda: cover('tail'),
+              'head': lambda: car(head=True), 'head_left': lambda: car(open_left=True, head=True),
+              'head_right': lambda: car(open_right=True, head=True), 'head_both': lambda: car(True, True, head=True)}
 
 
 def uv(colour):
