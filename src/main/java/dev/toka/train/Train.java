@@ -52,6 +52,7 @@ final class Train {
             var chunk = level.getChunk((int) Math.floor(point.x()) >> 4, (int) Math.floor(point.z()) >> 4, false);
             if (chunk == null) return false;
             var cart = new TrainCart(chunk, cn.nukkit.entity.Entity.getDefaultNBT(new cn.nukkit.math.Vector3(point.x(), point.y(), point.z())));
+            if (!carts.isEmpty()) cart.paid = carts.get(0).paid;
             carts.add(cart);
             cart.spawnToAll();
         }

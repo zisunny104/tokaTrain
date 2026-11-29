@@ -13,5 +13,9 @@ max-length: 1000
 # 沒有乘客、這個距離內也沒有玩家超過幾秒，就收回列車。定時發車也只在這個距離內有玩家時進行。
 idle-radius: 96
 idle-seconds: 30
+# 車資：上車時從錢包扣款（需 tokaEconomy），同一列車只收一次。price 為 0 表示免費；money 是銀幣。
+fare:
+  price: 5
+  currency: money
 # 告示牌尋找最近鐵軌的半徑。
 sign-search-radius: 4

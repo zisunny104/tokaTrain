@@ -13,6 +13,9 @@ import cn.nukkit.nbt.tag.CompoundTag;
  * each other or be pushed. It is never written to the world, so a stopped server leaves no carts behind.
  */
 public class TrainCart extends EntityMinecartEmpty {
+    /** Who has paid on this train; the cars of one train share it. */
+    java.util.Set<java.util.UUID> paid = new java.util.HashSet<>();
+
     public TrainCart(FullChunk chunk, CompoundTag nbt) {
         super(chunk, nbt);
     }

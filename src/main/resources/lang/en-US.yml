@@ -48,3 +48,7 @@ record:
 schedule:
   "on": "§a${0} departs every ${1} seconds with ${2} cars."
   "off": "§a${0} no longer departs by itself."
+fare:
+  paid: "§aCity pass charged ${0} ${1}, balance ${2}."
+  refused: "§cThe fare is ${0} ${1} and you do not have enough."
+  unavailable: "§cThe fare cannot be taken now, try later."
