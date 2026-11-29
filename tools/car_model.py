@@ -2,7 +2,7 @@
 
 Units are 1/16 block. x is across (the car is 48 wide), y is up from the floor one walks on, z is along the car
 (a body of 176 and a connection of 16 at each end). The front is toward -z and the right toward -x, as in every Bedrock
-model. One geometry for each state of the doors, and one for the wall closing the two ends of a set.
+model. One geometry for each state of the doors, and one for the doors shutting the gangway at the two ends of a set.
 With "--preview file.png" a rough picture is drawn as well.
 """
 import json
@@ -12,7 +12,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 PACK = Path(__file__).resolve().parent.parent / 'src/main/resources/assets/resource_pack'
-VERSION = [0, 3, 0]
+VERSION = [0, 4, 0]
 
 COLOURS = {
     'body': (214, 218, 222), 'stripe': (36, 84, 160), 'roof': (66, 70, 78), 'door': (224, 122, 40),
@@ -82,38 +82,36 @@ def car(open_right=False, open_left=False):
     wall(56, 88, 2)
     doors(-56, open_right, open_left)
     doors(24, open_right, open_left)
-    box('roof', -24, 24, 40, 44, -104, 104)
-    box('roof', -20, 20, 44, 47, -102, 102)
+    box('roof', -24, 24, 40, 44, -88, 88)
+    box('roof', -20, 20, 44, 47, -86, 86)
     box('roof', -13, 13, 47, 49, -64, 64)
     box('light', -3, 3, 39.5, 40, -80, 80)
     for end in (-1, 1):
-        inner, outer = sorted((end * 86, end * 88))
-        both('inside', 8, 22, 0, 40, inner, outer)
-        box('inside', -8, 8, 32, 40, inner, outer)
-        # the connection: one block, its sides closed flush with the car and each with a window
+        # the car has a whole end wall of its own, thick, with a window on each side of the way through
+        near, far = sorted((end * 83, end * 88))
+        both('body', 8, 22, 0, 10, near, far)
+        both('stripe', 8, 22.1, 10, 14, *sorted((end * 83, end * 88.2)))
+        both('body', 8, 22, 14, 18, near, far)
+        both('body', 8, 11, 18, 33, near, far)
+        both('body', 19, 22, 18, 33, near, far)
+        both('body', 8, 22, 33, 40, near, far)
+        box('body', -8, 8, 33, 40, near, far)
+        # the gangway: only in the middle, one block, with a frame where it meets the next car
         near, far = sorted((end * 88, end * 104))
-        box('floor', -24, 24, -4, 0, near, far)
-        both('body', 22, 24, 0, 10, near, far)
-        both('stripe', 22, 24, 10, 14, near, far)
-        both('body', 22, 24, 14, 18, near, far)
-        both('body', 22, 24, 33, 40, near, far)
-        both('body', 22, 24, 18, 33, near, near + 3)
-        both('body', 22, 24, 18, 33, far - 3, far)
-        # a dark seam where it meets the next car
-        seam = sorted((end * 103, end * 104.1))
-        both('bellows', 21.9, 24.1, -4, 40, *seam)
+        box('floor', -9, 9, -4, 0, near, far)
+        both('bellows', 9, 11, -4, 35, near, far)
+        box('bellows', -9, 9, 33, 35, near, far)
+        near, far = sorted((end * 100, end * 104))
+        both('frame', 9, 14, -4, 37, near, far)
+        box('frame', -9, 9, 33, 37, near, far)
 
 
 def cover():
-    """The flat wall closing the connection at an outer end of the set, drawn for the front."""
+    """The shut door in the gangway at an outer end of the set, drawn for the front."""
     cubes.clear()
-    box('body', -22, 22, 0, 10, -104, -102)
-    box('stripe', -22, 22, 10, 14, -104.1, -102)
-    box('body', -22, 22, 14, 18, -104, -102)
-    box('body', -22, 22, 33, 40, -104, -102)
-    both('body', 16, 22, 18, 33, -104, -102)
-    box('body', -1.5, 1.5, 18, 33, -104, -102)
-    both('light', 14, 19, 3, 7, -104.4, -104)
+    box('inside', -9, 9, 0, 18, -102, -100.5)
+    box('inside', -9, 9, 30, 33, -102, -100.5)
+    both('inside', 6, 9, 18, 30, -102, -100.5)
 
 
 GEOMETRIES = {'closed': lambda: car(), 'left': lambda: car(open_left=True), 'right': lambda: car(open_right=True),
