@@ -81,6 +81,7 @@ status:
   stopping: "§6即將停車"
   halted: "§c列車暫停"
 desk:
+  stopped: "停在半路（車門不開、不能起身）。要走：第 3 格（N）再加速。\n要開門下車：按「到下一個可停處停車」。"
   keys: "§f快捷欄：\n§c1§r 緊急制動　§e2§r 煞車\n§f3§r 惰行（N）　§a4§r 加速\n§b5§r 左車門　§b6§r 右車門\n§d7§r 駕駛台"
   emergency: "緊急制動"
   back: "退回可停靠處"

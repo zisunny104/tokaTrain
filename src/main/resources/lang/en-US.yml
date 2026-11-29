@@ -81,6 +81,7 @@ status:
   stopping: "§6Stopping"
   halted: "§cHalted"
 desk:
+  stopped: "Stopped on the way (doors stay shut, no getting up). To go on: slot 3 (N), then power.\nTo open the doors: stop at the next place."
   keys: "§fHotbar:\n§c1§r emergency  §e2§r brake\n§f3§r coast (N)  §a4§r power\n§b5§r left doors  §b6§r right doors\n§d7§r desk"
   emergency: "Emergency brake"
   back: "Back to a stopping place"

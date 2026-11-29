@@ -520,7 +520,7 @@ final class StandingCar implements Listener {
     private void desk(Player player) {
         String[] buttons = buttons();
         var window = new FormWindowSimple(plugin.text("desk.title"),
-                plugin.text(drive == null ? "desk.content" : held() ? "desk.running" : "status.halted") + "\n\n" + plugin.text("desk.keys"));
+                plugin.text(drive == null ? "desk.content" : held() ? drive.speed == 0 ? "desk.stopped" : "desk.running" : "status.halted") + "\n\n" + plugin.text("desk.keys"));
         for (String button : buttons) window.addButton(new ElementButton(plugin.text("desk." + button)));
         desks.put(player.showFormWindow(window), new Desk(player.getName(), buttons));
     }
@@ -586,10 +586,10 @@ final class StandingCar implements Listener {
         }
         // Left and right as the driver sees them: the other way round from the heading.
         switch (button) {
-            case 0 -> doors(1, true);
-            case 1 -> doors(-1, true);
-            case 2 -> doors(0, true);
-            case 3 -> doors(0, false);
+            case 0 -> plugin.hint(player, "car." + doors(1, true).name());
+            case 1 -> plugin.hint(player, "car." + doors(-1, true).name());
+            case 2 -> plugin.hint(player, "car." + doors(0, true).name());
+            case 3 -> plugin.hint(player, "car." + doors(0, false).name());
             case 4 -> plugin.hint(player, "car." + depart().name());
             case 5 -> {
                 seat.driver = false;
@@ -862,7 +862,8 @@ final class StandingCar implements Listener {
     }
 
     private void clickDoor(int side) {
-        if (!plugin.getConfig().getBoolean("click-doors", true) || doors(side, true) != Result.OK) return;
+        if (!plugin.getConfig().getBoolean("click-doors", true) || (open & (side < 0 ? 1 : 2)) != 0
+                || doors(side, true) != Result.OK) return;
         int seconds = plugin.getConfig().getInt("door-seconds", 10);
         if (seconds > 0) shutLater(side, doorChange, seconds * 20);
     }
