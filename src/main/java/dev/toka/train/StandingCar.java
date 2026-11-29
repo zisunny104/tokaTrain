@@ -519,7 +519,7 @@ final class StandingCar implements Listener {
     private void desk(Player player) {
         String[] buttons = buttons();
         var window = new FormWindowSimple(plugin.text("desk.title"),
-                plugin.text(drive == null ? "desk.content" : held() ? "desk.running" : "status.halted"));
+                plugin.text(drive == null ? "desk.content" : held() ? "desk.running" : "status.halted") + "\n\n" + plugin.text("desk.keys"));
         for (String button : buttons) window.addButton(new ElementButton(plugin.text("desk." + button)));
         desks.put(player.showFormWindow(window), new Desk(player.getName(), buttons));
     }
@@ -566,6 +566,7 @@ final class StandingCar implements Listener {
             if (button == 1) plugin.hint(player, "car." + back().name());
             if (button == 2) {
                 seat.driver = false;
+                plugin.hotbar().restore(player);
                 seat.dismountEntity(player);
             }
             return;
@@ -574,6 +575,7 @@ final class StandingCar implements Listener {
             if (button == 0) {
                 // The slot shows it, and picking the coasting one again releases it.
                 player.getInventory().setHeldItemIndex(0);
+                plugin.hotbar().showSoon(player);
                 seat.emergency = true;
                 seat.notch = 0;
                 plugin.hint(player, "car.emergency");
@@ -590,6 +592,7 @@ final class StandingCar implements Listener {
             case 4 -> plugin.hint(player, "car." + depart().name());
             case 5 -> {
                 seat.driver = false;
+                plugin.hotbar().restore(player);
                 seat.dismountEntity(player);
             }
             case 6 -> plugin.hint(player, "car." + turn().name());
@@ -808,10 +811,11 @@ final class StandingCar implements Listener {
         refresh();
     }
 
-    private static void neutral(Rider driver) {
+    private void neutral(Rider driver) {
         driver.seat().notch = 0;
         driver.seat().emergency = false;
         driver.player().getInventory().setHeldItemIndex(NEUTRAL);
+        plugin.hotbar().showSoon(driver.player());
     }
 
     /** Whether the cars could be built with the head on that rail; a chunk that is not loaded is found out on arriving. */
@@ -903,6 +907,8 @@ final class StandingCar implements Listener {
         seat.scheduleUpdate();
         if (driver) {
             player.getInventory().setHeldItemIndex(NEUTRAL);
+            plugin.hotbar().show(player);
+            plugin.hotbar().showSoon(player);
             plugin.hint(player, "desk.seated");
             // From the chair the desk cannot be aimed at: it comes up by itself, and again on sneaking.
             plugin.getServer().getScheduler().scheduleDelayedTask(plugin, () -> {
@@ -916,6 +922,7 @@ final class StandingCar implements Listener {
     public void onLever(cn.nukkit.event.player.PlayerItemHeldEvent event) {
         if (!(event.getPlayer().riding instanceof CarSeat seat) || seat.car != this || !seat.driver) return;
         int slot = event.getSlot();
+        plugin.hotbar().showSoon(event.getPlayer());
         if (slot > DESK_SLOT) return;
         if (slot >= LEFT_DOORS) {
             // Only where the selection stays: scrolling past does nothing.
@@ -934,6 +941,7 @@ final class StandingCar implements Listener {
     private void use(Player player, CarSeat seat, int slot) {
         if (!player.isOnline() || player.riding != seat || player.getInventory().getHeldItemIndex() != slot) return;
         player.getInventory().setHeldItemIndex(seat.emergency ? 0 : seat.notch < 0 ? BRAKE : seat.notch > 0 ? POWER : NEUTRAL);
+        plugin.hotbar().showSoon(player);
         if (slot == DESK_SLOT) {
             desk(player);
             return;

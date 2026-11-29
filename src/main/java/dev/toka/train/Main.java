@@ -16,6 +16,7 @@ public final class Main extends PluginBase {
     private Signs signs;
     private Recorder recorder;
     private Cars cars;
+    private DriverHotbar hotbar;
 
     @Override
     public void onLoad() {
@@ -30,6 +31,9 @@ public final class Main extends PluginBase {
         trains = new Trains(this);
         signs = new Signs(this);
         recorder = new Recorder(this);
+        hotbar = new DriverHotbar(this);
+        getServer().getPluginManager().registerEvents(hotbar, this);
+        getServer().getScheduler().scheduleRepeatingTask(this, hotbar::tick, 20);
         cars = new Cars(this);
         getServer().getPluginManager().registerEvents(signs, this);
         if (!signs.register()) getLogger().warning(messages.text("sign.noService"));
@@ -47,6 +51,7 @@ public final class Main extends PluginBase {
     public void onDisable() {
         if (signs != null) signs.unregister();
         if (trains != null) trains.clear();
+        if (hotbar != null) hotbar.restoreAll();
         if (cars != null) cars.shutdown();
     }
 
@@ -62,16 +67,23 @@ public final class Main extends PluginBase {
         return routes;
     }
 
+    DriverHotbar hotbar() {
+        return hotbar;
+    }
+
     Trains trains() {
         return trains;
     }
 
     void tell(CommandSender sender, String key, Object... args) {
+        // What was done is there to be seen.
+        if (key.equals("car.OK")) return;
         sender.sendMessage(messages.text(key, args));
     }
 
     /** A passing word to somebody aboard, above the hotbar: the chat would fill up with these. */
     void hint(Player player, String key) {
+        if (key.equals("car.OK")) return;
         String text = messages.text(key);
         // Longer ones stay longer.
         player.sendActionBar(text, 5, Math.max(40, Math.min(160, text.length() * 2)), 10);

@@ -7,11 +7,10 @@ import cn.nukkit.level.format.FullChunk;
 import cn.nukkit.math.Vector3;
 import cn.nukkit.math.Vector3f;
 import cn.nukkit.nbt.tag.CompoundTag;
-import cn.nukkit.plugin.Plugin;
 
 /** Somebody sitting on a bench of a car: an unseen entity that is there only while ridden. */
 public final class CarSeat extends CarModel implements EntityRideable {
-    private final Plugin plugin;
+    private final Main plugin;
     final StandingCar car;
     /** Where somebody getting up is put. */
     Vector3 aisle;
@@ -29,7 +28,7 @@ public final class CarSeat extends CarModel implements EntityRideable {
     /** Held until the lever is put back to coasting. */
     boolean emergency;
 
-    CarSeat(Plugin plugin, StandingCar car, FullChunk chunk, CompoundTag nbt, Vector3 aisle, float height) {
+    CarSeat(Main plugin, StandingCar car, FullChunk chunk, CompoundTag nbt, Vector3 aisle, float height) {
         super(chunk, nbt);
         this.plugin = plugin;
         this.car = car;
@@ -89,7 +88,10 @@ public final class CarSeat extends CarModel implements EntityRideable {
     /** Closing does not get anybody up by itself; a rider left on a seat that is gone could not sit again. */
     @Override
     public void close() {
-        for (Entity passenger : java.util.List.copyOf(passengers)) super.dismountEntity(passenger, true);
+        for (Entity passenger : java.util.List.copyOf(passengers)) {
+            super.dismountEntity(passenger, true);
+            if (passenger instanceof Player player && plugin.hotbar() != null) plugin.hotbar().restore(player);
+        }
         super.close();
     }
 }

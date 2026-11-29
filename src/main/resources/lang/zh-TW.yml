@@ -82,6 +82,7 @@ status:
   stopping: "§6即將停車"
   halted: "§c列車暫停"
 desk:
+  keys: "§f快捷欄：\n§c1§r 緊急制動　§e2§r 煞車\n§f3§r 惰行（N）　§a4§r 加速\n§b5§r 左車門　§b6§r 右車門\n§d7§r 駕駛台"
   emergency: "緊急制動"
   back: "退回可停靠處"
   turn: "換端（折返）"
@@ -113,7 +114,6 @@ car:
   NO_STOP: "§e這裡無法停靠（需要整列長度的平直鐵軌），可再發車或 /train car remove。"
   arrived: "§a到站，潛行起身。"
   keepSeated: "§e行駛中請坐好。"
-  OK: "§a完成。"
   EXISTS: "§c已經有一節車了，先 /train car remove。"
   NONE: "§c目前沒有車廂。"
   NO_STRAIGHT: "§c從腳下往前要有 13 格直線鐵軌。"
@@ -121,3 +121,11 @@ car:
   NOT_LOADED: "§c車廂所在區塊未載入。"
   NO_ENTITY: "§c實體尚未註冊，需要重啟伺服器。"
   SHORT_STATION: "§e已放置，車站比列車短（每節 13 格），超出的部分在站外。"
+slot:
+  emergency: "§c緊急制動"
+  brake: "§e煞車"
+  neutral: "§f惰行（N）"
+  power: "§a加速"
+  left: "§b左車門"
+  right: "§b右車門"
+  desk: "§d駕駛台"

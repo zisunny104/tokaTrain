@@ -82,6 +82,7 @@ status:
   stopping: "§6Stopping"
   halted: "§cHalted"
 desk:
+  keys: "§fHotbar:\n§c1§r emergency  §e2§r brake\n§f3§r coast (N)  §a4§r power\n§b5§r left doors  §b6§r right doors\n§d7§r desk"
   emergency: "Emergency brake"
   back: "Back to a stopping place"
   turn: "Change ends"
@@ -113,7 +114,6 @@ car:
   NO_STOP: "§eCannot stand here (needs level straight rail the length of the set): depart again or /train car remove."
   arrived: "§aArrived, sneak to get up."
   keepSeated: "§ePlease stay seated while moving."
-  OK: "§aDone."
   EXISTS: "§cA car is already there, /train car remove first."
   NONE: "§cThere is no car."
   NO_STRAIGHT: "§cNeeds 13 blocks of straight rail ahead of your feet."
@@ -121,3 +121,11 @@ car:
   NOT_LOADED: "§cThe chunks of the car are not loaded."
   NO_ENTITY: "§cThe entity is not registered; restart the server."
   SHORT_STATION: "§ePlaced; the station is shorter than the set (13 per car)."
+slot:
+  emergency: "§cEmergency brake"
+  brake: "§eBrake"
+  neutral: "§fCoast (N)"
+  power: "§aPower"
+  left: "§bLeft doors"
+  right: "§bRight doors"
+  desk: "§dDriver desk"
