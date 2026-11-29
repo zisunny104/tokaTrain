@@ -56,7 +56,7 @@ final class StandingCar implements Listener {
     /** Counts the door changes, so that doors somebody else has moved since are not shut by an earlier click. */
     private int doorChange;
     private final Map<String, Integer> clicked = new HashMap<>();
-    private static final String[] DESK = {"left", "right", "both", "close", "depart"}, RUNNING = {"stop", "keep"};
+    private static final String[] DESK = {"left", "right", "both", "close", "depart", "leave"}, RUNNING = {"stop", "keep"};
     /** Who each desk form that is open belongs to. */
     private final Map<Integer, String> desks = new HashMap<>();
     /** The blocks of the standing car by position. */
@@ -484,6 +484,10 @@ final class StandingCar implements Listener {
             case 2 -> doors(0, true);
             case 3 -> doors(0, false);
             case 4 -> plugin.tell(player, "car." + depart().name());
+            case 5 -> {
+                seat.driver = false;
+                seat.dismountEntity(player);
+            }
             default -> { }
         }
     }
@@ -624,7 +628,7 @@ final class StandingCar implements Listener {
         return drive.stop() ? Result.OK : Result.NO_STOP;
     }
 
-    /** Somebody pressed to get up on the way: the driver gets the desk, a passenger is told to wait. */
+    /** Somebody pressed to get up but is held: the driver gets the desk, a passenger on the way is told to wait. */
     void keptSeated(CarSeat seat, Player player) {
         if (seat.driver) desk(player);
         else plugin.tell(player, "car.keepSeated");
@@ -671,11 +675,17 @@ final class StandingCar implements Listener {
         var seat = new CarSeat(plugin, this, chunk, cn.nukkit.entity.Entity.getDefaultNBT(position), aisle,
                 (float) plugin.getConfig().getDouble("seat-height", 1.5));
         seat.driver = driver;
-        if (driver) plugin.tell(player, "desk.seated");
         seat.spawnToAll();
         seats.add(seat);
         seat.mountEntity(player);
         seat.scheduleUpdate();
+        if (driver) {
+            plugin.tell(player, "desk.seated");
+            // From the chair the desk cannot be aimed at: it comes up by itself, and again on sneaking.
+            plugin.getServer().getScheduler().scheduleDelayedTask(plugin, () -> {
+                if (player.isOnline() && player.riding == seat) desk(player);
+            }, 10);
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

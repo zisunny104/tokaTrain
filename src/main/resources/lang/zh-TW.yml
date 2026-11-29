@@ -74,6 +74,7 @@ status:
   stopping: "§6即將停車"
   halted: "§c列車暫停"
 desk:
+  leave: "離開駕駛座"
   depart: "發車"
   stop: "到下一個可停處停車"
   keep: "繼續行駛"
@@ -84,7 +85,7 @@ desk:
   right: "開右側車門"
   both: "兩側都開"
   close: "關閉車門"
-  seated: "§a已坐上駕駛座，右鍵操作台開關車門，潛行起身。"
+  seated: "§a已坐上駕駛座，潛行叫出駕駛台，從裡面選「離開駕駛座」起身。"
 car:
   MOVING: "§c列車行駛中。"
   NOT_SHELL: "§c只有 /train car show 的車廂可以行駛。"

@@ -57,8 +57,8 @@ public final class CarSeat extends CarModel implements EntityRideable {
         if (!left || !plugin.isEnabled()) return left;
         plugin.getServer().getScheduler().scheduleDelayedTask(plugin, () -> {
             // Not refusing in the first place keeps leaving the server and being sent elsewhere working; somebody who
-            // is still right there only meant to get up.
-            if (locked && !closed && entity instanceof Player player && player.isOnline() && player.isAlive()
+            // is still right there only meant to get up. The driver gets up from the desk instead.
+            if ((locked || driver) && !closed && entity instanceof Player player && player.isOnline() && player.isAlive()
                     && player.riding == null && player.level == level && player.distanceSquared(this) < 25) {
                 mountEntity(player);
                 car.keptSeated(this, player);

@@ -74,6 +74,7 @@ status:
   stopping: "§6Stopping"
   halted: "§cHalted"
 desk:
+  leave: "Leave the seat"
   depart: "Depart"
   stop: "Stop at the next place"
   keep: "Drive on"
@@ -84,7 +85,7 @@ desk:
   right: "Open right doors"
   both: "Open both"
   close: "Close doors"
-  seated: "§aDriving seat: click the desk for the doors, sneak to get up."
+  seated: "§aDriving seat: sneak for the desk; get up from there."
 car:
   MOVING: "§cThe train is moving."
   NOT_SHELL: "§cOnly cars made by /train car show drive."
