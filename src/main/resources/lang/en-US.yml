@@ -67,6 +67,12 @@ face:
   SOUTH: "S"
   WEST: "W"
   EAST: "E"
+status:
+  closed: "§bStopped §7doors closed"
+  open: "§bStopped §adoors open"
+  driving: "§eMoving §7stay seated"
+  stopping: "§6Stopping"
+  halted: "§cHalted"
 desk:
   depart: "Depart"
   stop: "Stop at the next place"

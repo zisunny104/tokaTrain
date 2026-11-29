@@ -50,6 +50,8 @@ final class StandingCar implements Listener {
     /** The run of a set that has driven off; its blocks are not there while this is set. */
     private Drive drive;
     private cn.nukkit.scheduler.TaskHandler running;
+    /** The bar showing the state of the train, for whoever is aboard. */
+    private final Map<Player, Long> bars = new HashMap<>();
     private final java.util.List<CarSeat> seats = new java.util.ArrayList<>();
     /** Counts the door changes, so that doors somebody else has moved since are not shut by an earlier click. */
     private int doorChange;
@@ -260,8 +262,36 @@ final class StandingCar implements Listener {
         });
     }
 
+    /** Keeps a bar at the top of the screen of everybody aboard, saying what the train is doing. */
+    private void status() {
+        Level level = level();
+        var aboard = new java.util.HashSet<Player>();
+        if (level != null && plugin.getConfig().getBoolean("status-bar", true)) {
+            for (Player player : level.getPlayers().values())
+                if (player.riding instanceof CarSeat seat && !seat.closed || drive == null && inside(player)) aboard.add(player);
+        }
+        bars.entrySet().removeIf(entry -> {
+            if (aboard.contains(entry.getKey())) return false;
+            if (entry.getKey().isOnline()) entry.getKey().removeBossBar(entry.getValue());
+            return true;
+        });
+        if (aboard.isEmpty()) return;
+        String text = plugin.text(drive == null ? open == 0 ? "status.closed" : "status.open"
+                : running == null ? "status.halted" : drive.stopping() ? "status.stopping" : "status.driving");
+        for (Player player : aboard) {
+            Long id = bars.get(player);
+            var bar = id == null ? null : player.getDummyBossBar(id);
+            if (bar == null) bars.put(player, player.createBossBar(new cn.nukkit.utils.DummyBossBar.Builder(player).text(text).length(100).build()));
+            else if (!text.equals(bar.getText())) bar.setText(text);
+        }
+    }
+
     /** For when the plugin goes: nothing keeps moving and nobody stays held. */
     void shutdown() {
+        bars.forEach((player, id) -> {
+            if (player.isOnline()) player.removeBossBar(id);
+        });
+        bars.clear();
         halt();
         hide();
         seats.forEach(seat -> {
@@ -293,6 +323,7 @@ final class StandingCar implements Listener {
      * the front being the end the cars were set down from.
      */
     void refresh() {
+        status();
         Level level = level();
         if (level == null || drive != null || !place.shell() || !CarModel.registered()) return;
         if (!skins.isEmpty() && skins.stream().noneMatch(skin -> skin.entity().closed)) return;
@@ -495,6 +526,7 @@ final class StandingCar implements Listener {
         drive = new Drive(level, straight, plugin.getConfig().getBoolean("car-stations", false));
         write();
         running = plugin.getServer().getScheduler().scheduleRepeatingTask(plugin, this::move, 1);
+        status();
         return Result.OK;
     }
 

@@ -67,6 +67,12 @@ face:
   SOUTH: "S（南）"
   WEST: "W（西）"
   EAST: "E（東）"
+status:
+  closed: "§b列車停靠中 §7車門關閉"
+  open: "§b列車停靠中 §a車門開啟"
+  driving: "§e列車行駛中 §7請坐好"
+  stopping: "§6即將停車"
+  halted: "§c列車暫停"
 desk:
   depart: "發車"
   stop: "到下一個可停處停車"

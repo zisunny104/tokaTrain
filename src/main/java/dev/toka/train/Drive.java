@@ -130,6 +130,11 @@ final class Drive {
         return target >= 0 || end;
     }
 
+    /** Whether it knows where it is going to stop. */
+    boolean stopping() {
+        return target >= 0;
+    }
+
     /** Whether it rests where it can be built as blocks again. */
     boolean standable() {
         return position == Math.floor(position) && canStand((int) position);
