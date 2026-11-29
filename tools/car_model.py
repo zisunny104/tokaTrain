@@ -12,7 +12,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 PACK = Path(__file__).resolve().parent.parent / 'src/main/resources/assets/resource_pack'
-VERSION = [0, 4, 0]
+VERSION = [0, 5, 0]
 
 COLOURS = {
     'body': (214, 218, 222), 'stripe': (36, 84, 160), 'roof': (66, 70, 78), 'door': (224, 122, 40),
@@ -72,7 +72,7 @@ def doors(z0, open_right, open_left):
 def car(open_right=False, open_left=False):
     cubes.clear()
     box('floor', -24, 24, -4, 0, -88, 88)
-    box('frame', -21, 21, -9, -4, -86, 86)
+    box('frame', -21, 21, -9, -4, -94, 94)
     for centre in (-64, 64):
         box('frame', -17, 17, -13, -9, centre - 16, centre + 16)
         for axle in (centre - 9, centre + 9):
@@ -82,28 +82,34 @@ def car(open_right=False, open_left=False):
     wall(56, 88, 2)
     doors(-56, open_right, open_left)
     doors(24, open_right, open_left)
-    box('roof', -24, 24, 40, 44, -88, 88)
-    box('roof', -20, 20, 44, 47, -86, 86)
+    box('roof', -24, 24, 40, 44, -96, 96)
+    box('roof', -20, 20, 44, 47, -94, 94)
     box('roof', -13, 13, 47, 49, -64, 64)
     box('light', -3, 3, 39.5, 40, -80, 80)
     for end in (-1, 1):
-        # the car has a whole end wall of its own, thick, with a window on each side of the way through
-        near, far = sorted((end * 83, end * 88))
+        # the shell goes half a block past the saloon, leaving a small landing before the gangway
+        near, far = sorted((end * 88, end * 96))
+        box('floor', -24, 24, -4, 0, near, far)
+        both('body', 22, 24, 0, 10, near, far)
+        both('stripe', 22, 24, 10, 14, near, far)
+        both('body', 22, 24, 14, 40, near, far)
+        # the end wall of the car, thick, with a window on each side of the way through
+        near, far = sorted((end * 91, end * 96))
         both('body', 8, 22, 0, 10, near, far)
-        both('stripe', 8, 22.1, 10, 14, *sorted((end * 83, end * 88.2)))
+        both('stripe', 8, 22.1, 10, 14, *sorted((end * 91, end * 96.2)))
         both('body', 8, 22, 14, 18, near, far)
         both('body', 8, 11, 18, 33, near, far)
         both('body', 19, 22, 18, 33, near, far)
         both('body', 8, 22, 33, 40, near, far)
         box('body', -8, 8, 33, 40, near, far)
-        # the gangway: only in the middle, one block, with a frame where it meets the next car
-        near, far = sorted((end * 88, end * 104))
+        # only half a block of gangway shows, in the middle, meeting the next car's
+        near, far = sorted((end * 96, end * 104))
         box('floor', -9, 9, -4, 0, near, far)
         both('bellows', 9, 11, -4, 35, near, far)
         box('bellows', -9, 9, 33, 35, near, far)
-        near, far = sorted((end * 100, end * 104))
-        both('frame', 9, 14, -4, 37, near, far)
-        box('frame', -9, 9, 33, 37, near, far)
+        near, far = sorted((end * 102, end * 104))
+        both('frame', 9, 13, -4, 36, near, far)
+        box('frame', -9, 9, 33, 36, near, far)
 
 
 def cover():

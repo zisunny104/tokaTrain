@@ -1,6 +1,6 @@
 name: tokaTrain
 main: dev.toka.train.Main
-version: "0.5.2"
+version: "0.5.3"
 api: ["1.0.4"]
 load: POSTWORLD
 softdepend: [tokaEconomy, tokaSigns]
