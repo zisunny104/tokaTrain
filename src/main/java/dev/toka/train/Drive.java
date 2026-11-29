@@ -15,7 +15,7 @@ final class Drive {
     /** What running without power or brake loses each tick: from 0.4 to a halt takes about 40 seconds. */
     private static final double COASTING = 0.0005;
     /** How many rails ahead of the head are read. */
-    private static final int AHEAD = 48, LIMIT = 20000;
+    private static final int AHEAD = 160, LIMIT = 20000;
 
     final CarPath path = new CarPath();
     private final List<Track.Pos> blocks = new ArrayList<>();

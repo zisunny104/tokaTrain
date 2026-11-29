@@ -667,7 +667,7 @@ final class StandingCar implements Listener {
             seat.push -= Integer.signum(seat.push);
         }
         boolean arrived = drive.tick(lever,
-                Math.max(0.05, Math.min(0.8, plugin.getConfig().getDouble("car-speed", 0.4))));
+                Math.max(0.05, Math.min(1.2, plugin.getConfig().getDouble("car-speed", 0.7))));
         if (plugin.getServer().getTick() % 5 == 0) status();
         for (Skin skin : skins) {
             if (skin.entity().closed) continue;
