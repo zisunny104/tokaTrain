@@ -73,4 +73,4 @@ car:
   NO_STRAIGHT: "§cNeeds 13 blocks of straight rail ahead of your feet."
   NOT_FREE: "§cClear a space 3 wide and 4 high above the rail."
   NOT_LOADED: "§cThe chunks of the car are not loaded."
-  SHORT_STATION: "§cStation too short: 13 powered rails per car."
+  SHORT_STATION: "§ePlaced; the station is shorter than the set (13 per car)."

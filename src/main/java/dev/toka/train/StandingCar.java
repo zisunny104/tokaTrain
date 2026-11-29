@@ -75,7 +75,8 @@ final class StandingCar implements Listener {
 
     /**
      * Builds the cars running the way the player looks: in the middle of the station when the player stands on its
-     * powered rails, else starting at the player's feet.
+     * powered rails and stations are on, else starting at the player's feet. A station shorter than the set does not
+     * stop it; SHORT_STATION says the cars were placed and reach past it.
      */
     Result place(Player player, int cars) {
         if (place != null) return Result.EXISTS;
@@ -85,12 +86,14 @@ final class StandingCar implements Listener {
         var rails = Trains.rails(level);
         int straight = heading.dz != 0 ? 0 : 1;
         int length = CarLayout.LENGTH * cars;
-        var station = Track.stretch(rails, pos -> level.getBlockIdAt(pos.x(), pos.y(), pos.z()) == Block.POWERED_RAIL, origin);
+        boolean stations = plugin.getConfig().getBoolean("powered-rails", true);
+        var station = stations ? Track.stretch(rails, pos -> level.getBlockIdAt(pos.x(), pos.y(), pos.z()) == Block.POWERED_RAIL, origin)
+                : java.util.List.<Track.Pos>of();
         if (!station.isEmpty()) {
-            if (station.size() < length) return Result.SHORT_STATION;
-            // The run is ordered toward higher x or z; count from the end the car starts at.
-            int spare = (station.size() - length) / 2;
-            origin = station.get(heading.dx + heading.dz > 0 ? spare : station.size() - 1 - spare);
+            // The run is ordered toward higher x or z; count from the end the cars start at.
+            Track.Pos first = station.get(heading.dx + heading.dz > 0 ? 0 : station.size() - 1);
+            int spare = Math.floorDiv(station.size() - length, 2);
+            origin = new Track.Pos(first.x() + heading.dx * spare, first.y(), first.z() + heading.dz * spare);
         }
         for (int along = 0; along < length; along++) {
             int shape = rails.shape(origin.x() + heading.dx * along, origin.y(), origin.z() + heading.dz * along);
@@ -107,7 +110,7 @@ final class StandingCar implements Listener {
         cells.forEach((pos, cell) -> {
             if (cell.id() != 0) level.setBlock(at(pos), Block.get(cell.id(), cell.data()), true, false);
         });
-        return Result.OK;
+        return !station.isEmpty() && station.size() < length ? Result.SHORT_STATION : Result.OK;
     }
 
     private Level level() {

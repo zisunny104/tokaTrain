@@ -8,7 +8,7 @@ max-trains: 16
 approach-distance: 32
 # 到站後等乘客上車的秒數。
 boarding-seconds: 15
-# 連續的充能鐵軌就是車站：列車中點停在這段中央，沒通電就等著，通電就走。false 則當一般鐵軌。
+# 連續的充能鐵軌就是車站：列車中點停在這段中央，沒通電就等著，通電就走。false 則當一般鐵軌（試做車廂也不再對齊車站）。
 powered-rails: true
 # 沒有路線的列車往前最多行駛幾格。
 max-length: 1000
