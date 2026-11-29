@@ -18,11 +18,14 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Cars standing as real blocks, one set at a time while they are being tried out. It is only built into free space, so taking
- * it away is setting its own blocks back to air; where it stands is written down before the first block is set.
+ * Cars standing as real blocks, one set at a time while they are being tried out. The floor takes the place of the rail
+ * under the middle; everything else goes into free space, and ground already beside the rail is left as the floor there.
+ * Where the cars stand and which rails they took is written down before the first block is set, to put everything back.
  */
 final class StandingCar implements Listener {
     enum Result { OK, EXISTS, NONE, NO_STRAIGHT, NOT_FREE, NOT_LOADED, SHORT_STATION }
+
+    private record Rail(int id, int data) {}
 
     private record Place(String world, Track.Pos origin, Track.Side heading, int cars) {}
 
@@ -31,19 +34,38 @@ final class StandingCar implements Listener {
     private Place place;
     /** The blocks of the standing car by position. */
     private final Map<Track.Pos, CarLayout.Cell> cells = new HashMap<>();
+    /** The rails the floor stands in for, to be put back. */
+    private final Map<Track.Pos, Rail> taken = new HashMap<>();
 
     StandingCar(Main plugin, File file) {
         this.plugin = plugin;
         this.file = file;
         if (!file.exists()) return;
         Config config = new Config(file, Config.YAML);
-        if (config.exists("world"))
-            remember(new Place(config.getString("world"), new Track.Pos(config.getInt("x"), config.getInt("y"), config.getInt("z")), Track.Side.valueOf(config.getString("heading")), config.getInt("cars", 1)));
+        if (!config.exists("world")) return;
+        // Cars written down without a format stood one block higher.
+        int y = config.getInt("y") + (config.getInt("format", 1) < 2 ? 1 : 0);
+        remember(new Place(config.getString("world"), new Track.Pos(config.getInt("x"), y, config.getInt("z")),
+                Track.Side.valueOf(config.getString("heading")), config.getInt("cars", 1)));
+        for (String text : config.getStringList("kept")) cells.remove(position(text.split(",")));
+        for (String text : config.getStringList("rails")) {
+            String[] part = text.split(",");
+            taken.put(position(part), new Rail(Integer.parseInt(part[3]), Integer.parseInt(part[4])));
+        }
+    }
+
+    private static Track.Pos position(String[] part) {
+        return new Track.Pos(Integer.parseInt(part[0]), Integer.parseInt(part[1]), Integer.parseInt(part[2]));
+    }
+
+    private static String text(Track.Pos pos) {
+        return pos.x() + "," + pos.y() + "," + pos.z();
     }
 
     private void remember(Place next) {
         place = next;
         cells.clear();
+        taken.clear();
         if (next == null) return;
         for (CarLayout.Cell cell : CarLayout.cells(next.heading(), next.cars()))
             cells.put(new Track.Pos(next.origin().x() + cell.x(), next.origin().y() + cell.y(), next.origin().z() + cell.z()), cell);
@@ -59,6 +81,11 @@ final class StandingCar implements Listener {
             all.put("z", place.origin().z());
             all.put("heading", place.heading().name());
             all.put("cars", place.cars());
+            all.put("format", 2);
+            all.put("kept", CarLayout.cells(place.heading(), place.cars()).stream()
+                    .map(c -> new Track.Pos(place.origin().x() + c.x(), place.origin().y() + c.y(), place.origin().z() + c.z()))
+                    .filter(pos -> !cells.containsKey(pos)).map(StandingCar::text).toList());
+            all.put("rails", taken.entrySet().stream().map(e -> text(e.getKey()) + "," + e.getValue().id() + "," + e.getValue().data()).toList());
         }
         config.setAll(all);
         config.save();
@@ -100,8 +127,7 @@ final class StandingCar implements Listener {
             if (shape != straight) return Result.NO_STRAIGHT;
         }
         remember(new Place(level.getFolderName(), origin, heading, cars));
-        Result blocked = !loaded(level, cells.keySet()) ? Result.NOT_LOADED
-                : cells.keySet().stream().anyMatch(pos -> level.getBlockIdAt(pos.x(), pos.y(), pos.z()) != Block.AIR) ? Result.NOT_FREE : null;
+        Result blocked = !loaded(level, cells.keySet()) ? Result.NOT_LOADED : survey(level, origin, heading);
         if (blocked != null) {
             remember(null);
             return blocked;
@@ -110,7 +136,32 @@ final class StandingCar implements Listener {
         cells.forEach((pos, cell) -> {
             if (cell.id() != 0) level.setBlock(at(pos), Block.get(cell.id(), cell.data()), true, false);
         });
+        // Whoever stood on a rail that is now floor is lifted onto it.
+        for (Player other : level.getPlayers().values())
+            if (taken.containsKey(new Track.Pos(other.getFloorX(), other.getFloorY(), other.getFloorZ()))) other.teleport(other.add(0, 1, 0));
         return !station.isEmpty() && station.size() < length ? Result.SHORT_STATION : Result.OK;
+    }
+
+    /**
+     * Sorts out what is in the way: rails under the middle are noted to be taken, other floor blocks that are there
+     * already are left out of the car. Returns NOT_FREE for anything else, null when it can be built.
+     */
+    private Result survey(Level level, Track.Pos origin, Track.Side heading) {
+        for (var it = cells.entrySet().iterator(); it.hasNext(); ) {
+            var entry = it.next();
+            Track.Pos pos = entry.getKey();
+            int id = level.getBlockIdAt(pos.x(), pos.y(), pos.z());
+            if (id == Block.AIR) continue;
+            if (pos.y() != origin.y()) return Result.NOT_FREE;
+            boolean middle = heading.dz != 0 ? pos.x() == origin.x() : pos.z() == origin.z();
+            if (cn.nukkit.utils.Rail.isRailBlock(id)) {
+                if (!middle) return Result.NOT_FREE;
+                taken.put(pos, new Rail(id, level.getBlockDataAt(pos.x(), pos.y(), pos.z())));
+            } else {
+                it.remove();
+            }
+        }
+        return null;
     }
 
     private Level level() {
@@ -140,6 +191,10 @@ final class StandingCar implements Listener {
         cells.forEach((pos, cell) -> {
             if (cell.id() != 0 && level.getBlockIdAt(pos.x(), pos.y(), pos.z()) == cell.id())
                 level.setBlock(at(pos), Block.get(Block.AIR), true, false);
+        });
+        taken.forEach((pos, rail) -> {
+            if (level.getBlockIdAt(pos.x(), pos.y(), pos.z()) == Block.AIR)
+                level.setBlock(at(pos), Block.get(rail.id(), rail.data()), true, false);
         });
         remember(null);
         write();

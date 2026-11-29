@@ -71,6 +71,6 @@ car:
   EXISTS: "§c已經有一節車了，先 /train car remove。"
   NONE: "§c目前沒有車廂。"
   NO_STRAIGHT: "§c從腳下往前要有 13 格直線鐵軌。"
-  NOT_FREE: "§c車廂範圍內有方塊，請清空鐵軌上方寬 3、高 4 的空間。"
+  NOT_FREE: "§c車廂範圍內有方塊，請清空寬 3 的空間（鐵軌以上高 3 格）。"
   NOT_LOADED: "§c車廂所在區塊未載入。"
   SHORT_STATION: "§e已放置，車站比列車短（每節 13 格），超出的部分在站外。"

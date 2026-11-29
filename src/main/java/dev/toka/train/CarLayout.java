@@ -4,8 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The blocks of one standing car: a body of 11 between a connection of 1 at each end, 3 wide, the floor one block above
- * the rail and three more blocks above it, the roof included. Pure: positions are counted from the rail the car starts on.
+ * The blocks of one standing car: a body of 11 between a connection of 1 at each end, 3 wide, the floor in the layer of
+ * the rail, so one walks one block above it, and three more blocks above the floor, the roof included. Pure: positions are
+ * counted from the rail the car starts on.
  */
 final class CarLayout {
     static final int BODY = 11, LENGTH = BODY + 2;
@@ -26,10 +27,10 @@ final class CarLayout {
     /** Data of an open trapdoor lying against the given side of its block. */
     private static int panel(Track.Side side) {
         return OPEN | switch (side) {
-            case SOUTH -> 0;
-            case NORTH -> 1;
-            case EAST -> 2;
-            case WEST -> 3;
+            case WEST -> 0;
+            case EAST -> 1;
+            case NORTH -> 2;
+            case SOUTH -> 3;
         };
     }
 
@@ -63,13 +64,13 @@ final class CarLayout {
             for (int across = -1; across <= 1; across++) {
                 int x = heading.dx * step + right.dx * across, z = heading.dz * step + right.dz * across;
                 Track.Side outward = across > 0 ? right : right.opposite();
-                cells.add(new Cell(x, 1, z, CONCRETE, connection ? BLUE : GRAY, 0));
-                cells.add(new Cell(x, 4, z, CONCRETE, connection ? BLUE : BLACK, 0));
-                for (int y = 2; y <= 3; y++) {
+                cells.add(new Cell(x, 0, z, CONCRETE, connection ? BLUE : GRAY, 0));
+                cells.add(new Cell(x, 3, z, CONCRETE, connection ? BLUE : BLACK, 0));
+                for (int y = 1; y <= 2; y++) {
                     if (across == 0 && !end) cells.add(new Cell(x, y, z, 0, 0, 0));
                     else if (connection) cells.add(new Cell(x, y, z, CONCRETE, BLUE, 0));
                     else if (door(along)) cells.add(new Cell(x, y, z, DOOR, panel(outward), across));
-                    else if (y == 2) cells.add(new Cell(x, y, z, SEAT, back(outward), 0));
+                    else if (y == 1) cells.add(new Cell(x, y, z, SEAT, back(outward), 0));
                     else cells.add(new Cell(x, y, z, WINDOW, panel(outward), 0));
                 }
             }

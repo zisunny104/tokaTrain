@@ -71,6 +71,6 @@ car:
   EXISTS: "§cA car is already there, /train car remove first."
   NONE: "§cThere is no car."
   NO_STRAIGHT: "§cNeeds 13 blocks of straight rail ahead of your feet."
-  NOT_FREE: "§cClear a space 3 wide and 4 high above the rail."
+  NOT_FREE: "§cClear a space 3 wide and 3 high above the rail."
   NOT_LOADED: "§cThe chunks of the car are not loaded."
   SHORT_STATION: "§ePlaced; the station is shorter than the set (13 per car)."
