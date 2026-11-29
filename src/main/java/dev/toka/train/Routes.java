@@ -66,16 +66,22 @@ final class Routes {
     }
 
     Route get(String name) {
-        return name == null ? null : routes.get(name);
+        return name == null ? null : routes.get(key(name));
+    }
+
+    /** The name as it was recorded: Tab completion can only offer it in lower case. */
+    private String key(String name) {
+        if (routes.containsKey(name)) return name;
+        return routes.keySet().stream().filter(name::equalsIgnoreCase).findFirst().orElse(name);
     }
 
     void put(String name, Route route) {
-        routes.put(name, route);
+        routes.put(key(name), route);
         save();
     }
 
     boolean remove(String name) {
-        if (routes.remove(name) == null) return false;
+        if (routes.remove(key(name)) == null) return false;
         save();
         return true;
     }

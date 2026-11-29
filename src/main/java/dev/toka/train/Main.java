@@ -34,6 +34,9 @@ public final class Main extends PluginBase {
         getServer().getPluginManager().registerEvents(signs, this);
         if (!signs.register()) getLogger().warning(messages.text("sign.noService"));
         getServer().getPluginManager().registerEvents(new Fares(this), this);
+        var completion = new Completion(this);
+        completion.refresh();
+        getServer().getScheduler().scheduleRepeatingTask(this, completion::refresh, 100);
         getServer().getScheduler().scheduleRepeatingTask(this, trains::tick, 1);
         getServer().getScheduler().scheduleRepeatingTask(this, cars::refresh, 20);
         getServer().getScheduler().scheduleRepeatingTask(this, recorder::tick, 4);
