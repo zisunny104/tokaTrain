@@ -2,7 +2,7 @@
 
 Units are 1/16 block. x is across (the car is 48 wide), y is up from the floor one walks on, z is along the car
 (a body of 176 and a connection of 16 at each end). The front is toward -z and the right toward -x, as in every Bedrock
-model. One geometry for each state of the doors, and one for the cover on the two ends of a set.
+model. One geometry for each state of the doors, and one for the wall closing the two ends of a set.
 With "--preview file.png" a rough picture is drawn as well.
 """
 import json
@@ -12,7 +12,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 PACK = Path(__file__).resolve().parent.parent / 'src/main/resources/assets/resource_pack'
-VERSION = [0, 2, 0]
+VERSION = [0, 3, 0]
 
 COLOURS = {
     'body': (214, 218, 222), 'stripe': (36, 84, 160), 'roof': (66, 70, 78), 'door': (224, 122, 40),
@@ -72,7 +72,7 @@ def doors(z0, open_right, open_left):
 def car(open_right=False, open_left=False):
     cubes.clear()
     box('floor', -24, 24, -4, 0, -88, 88)
-    box('frame', -21, 21, -9, -4, -92, 92)
+    box('frame', -21, 21, -9, -4, -86, 86)
     for centre in (-64, 64):
         box('frame', -17, 17, -13, -9, centre - 16, centre + 16)
         for axle in (centre - 9, centre + 9):
@@ -82,37 +82,38 @@ def car(open_right=False, open_left=False):
     wall(56, 88, 2)
     doors(-56, open_right, open_left)
     doors(24, open_right, open_left)
-    box('roof', -24, 24, 40, 44, -96, 96)
-    box('roof', -20, 20, 44, 47, -92, 92)
+    box('roof', -24, 24, 40, 44, -104, 104)
+    box('roof', -20, 20, 44, 47, -102, 102)
     box('roof', -13, 13, 47, 49, -64, 64)
     box('light', -3, 3, 39.5, 40, -80, 80)
     for end in (-1, 1):
         inner, outer = sorted((end * 86, end * 88))
-        both('inside', 8, 14, 0, 40, inner, outer)
+        both('inside', 8, 22, 0, 40, inner, outer)
         box('inside', -8, 8, 32, 40, inner, outer)
-        # the shell wraps on past the saloon, as thick as a doorframe
-        near, far = sorted((end * 88, end * 96))
-        box('floor', -14, 14, -4, 0, near, far)
-        both('body', 14, 24, -4, 40, near, far)
-        box('body', -14, 14, 33, 40, near, far)
-        # the connection itself is nearly as wide as the car, so it does not stand out
-        near, far = sorted((end * 96, end * 104))
-        box('floor', -20, 20, -4, 0, near, far)
-        both('bellows', 20, 22.5, -4, 40, near, far)
-        box('bellows', -22.5, 22.5, 38, 42, near, far)
+        # the connection: one block, its sides closed flush with the car and each with a window
+        near, far = sorted((end * 88, end * 104))
+        box('floor', -24, 24, -4, 0, near, far)
+        both('body', 22, 24, 0, 10, near, far)
+        both('stripe', 22, 24, 10, 14, near, far)
+        both('body', 22, 24, 14, 18, near, far)
+        both('body', 22, 24, 33, 40, near, far)
+        both('body', 22, 24, 18, 33, near, near + 3)
+        both('body', 22, 24, 18, 33, far - 3, far)
+        # a dark seam where it meets the next car
+        seam = sorted((end * 103, end * 104.1))
+        both('bellows', 21.9, 24.1, -4, 40, *seam)
 
 
 def cover():
-    """The nose over an outer end of the set, drawn for the front."""
+    """The flat wall closing the connection at an outer end of the set, drawn for the front."""
     cubes.clear()
-    both('body', 21, 24.2, -9, 40, -104.2, -86)
-    box('body', -24.2, 24.2, 40, 44.2, -104.2, -86)
-    box('roof', -20, 20, 44, 47.2, -98, -86)
-    box('body', -21, 21, -9, 40, -104.1, -100)
-    box('frame', -17, 17, 18, 35, -104.4, -104.1)
-    box('stripe', -22.2, 22.2, 10, 14, -104.4, -100)
-    both('light', 13, 18, 3, 7, -104.5, -104)
-    box('frame', -18, 18, -13, -9, -104, -90)
+    box('body', -22, 22, 0, 10, -104, -102)
+    box('stripe', -22, 22, 10, 14, -104.1, -102)
+    box('body', -22, 22, 14, 18, -104, -102)
+    box('body', -22, 22, 33, 40, -104, -102)
+    both('body', 16, 22, 18, 33, -104, -102)
+    box('body', -1.5, 1.5, 18, 33, -104, -102)
+    both('light', 14, 19, 3, 7, -104.4, -104)
 
 
 GEOMETRIES = {'closed': lambda: car(), 'left': lambda: car(open_left=True), 'right': lambda: car(open_right=True),
