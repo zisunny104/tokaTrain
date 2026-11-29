@@ -132,6 +132,7 @@ public final class Main extends PluginBase {
             case "remove", "delete" -> result = car.remove();
             case "close" -> result = car.doors(0, false);
             case "start" -> result = car.depart();
+            case "turn" -> result = car.turn();
             case "stop" -> result = car.brake();
             case "open" -> {
                 String side = args[2].toLowerCase(Locale.ROOT);

@@ -12,7 +12,7 @@ help:
     - "§e/train run <route> [cars] §7- §bDepart now"
     - "§e/train schedule <route> <seconds|off> [cars] §7- §bTimetable"
     - "§e/train delete|remove <route> §7- §bDelete a route"
-    - "§e/train car place [n]|open left|right|both|start|stop|close|remove|delete §7- §bTrial cars (face along the rail; place [cars])"
+    - "§e/train car place [n]|open left|right|both|start|stop|turn|close|remove|delete §7- §bTrial cars (face along the rail; place [cars])"
     - "§e/train car show [n] §7- §bCars drawn as entities (walkable; doors and remove as above)"
     - "§e/train clear|reload §7- §bRemove all trains / read again"
 cmd:
@@ -78,6 +78,7 @@ status:
   stopping: "§6Stopping"
   halted: "§cHalted"
 desk:
+  turn: "Change ends"
   leave: "Leave the seat"
   depart: "Depart"
   stop: "Stop at the next place"
@@ -91,6 +92,8 @@ desk:
   close: "Close doors"
   seated: "§aDriving seat: sneak for the desk; get up from there."
 car:
+  END: "§eNo track ahead: change ends at the desk."
+  TURNED: "§aChanged ends."
   keepSeatedAdmin: "§eStay seated. (You are not driving; /train car stop stops it.)"
   drive: "§aForward speeds up, back brakes, letting go coasts; sneak for the desk to stop."
   MOVING: "§cThe train is moving."

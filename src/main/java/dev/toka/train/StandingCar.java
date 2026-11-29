@@ -29,7 +29,7 @@ import java.util.Map;
  * Where the cars stand and which rails they took is written down before the first block is set, to put everything back.
  */
 final class StandingCar implements Listener {
-    enum Result { OK, EXISTS, NONE, NO_STRAIGHT, NOT_FREE, NOT_LOADED, SHORT_STATION, NO_ENTITY, MOVING, NOT_SHELL, NO_SEAT, NOT_MOVING, NO_STOP }
+    enum Result { OK, EXISTS, NONE, NO_STRAIGHT, NOT_FREE, NOT_LOADED, SHORT_STATION, NO_ENTITY, MOVING, NOT_SHELL, NO_SEAT, NOT_MOVING, NO_STOP, END, TURNED }
 
     private record Rail(int id, int data) {}
 
@@ -57,7 +57,7 @@ final class StandingCar implements Listener {
     /** Counts the door changes, so that doors somebody else has moved since are not shut by an earlier click. */
     private int doorChange;
     private final Map<String, Integer> clicked = new HashMap<>();
-    private static final String[] DESK = {"left", "right", "both", "close", "depart", "leave"}, RUNNING = {"stop", "keep"};
+    private static final String[] DESK = {"left", "right", "both", "close", "depart", "leave", "turn"}, RUNNING = {"stop", "keep"};
     /** Who each desk form that is open belongs to. */
     private final Map<Integer, String> desks = new HashMap<>();
     /** The blocks of the standing car by position. */
@@ -497,6 +497,7 @@ final class StandingCar implements Listener {
                 seat.driver = false;
                 seat.dismountEntity(player);
             }
+            case 6 -> plugin.tell(player, "car." + turn().name());
             default -> { }
         }
     }
@@ -511,6 +512,7 @@ final class StandingCar implements Listener {
         if (level == null) return Result.NONE;
         if (drive != null && running != null) return Result.MOVING;
         if (!place.shell()) return Result.NOT_SHELL;
+        if (drive == null && !trackAhead(level)) return Result.END;
         if (drive == null) {
             if (!loaded(level, cells.keySet())) return Result.NOT_LOADED;
             if (open != 0) doors(0, false);
@@ -544,6 +546,55 @@ final class StandingCar implements Listener {
         running = plugin.getServer().getScheduler().scheduleRepeatingTask(plugin, this::move, 1);
         status();
         return Result.OK;
+    }
+
+    /** Whether a rail goes on beyond the head. */
+    private boolean trackAhead(Level level) {
+        Track.Side heading = place.heading();
+        for (int y = -1; y <= 1; y++) {
+            Track.Pos pos = cellPos(-heading.dx, y, -heading.dz);
+            if (cn.nukkit.utils.Rail.isRailBlock(level.getBlockIdAt(pos.x(), pos.y(), pos.z()))) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Makes the other end the head, so the set can go back. The driver moves to the desk over there; passengers stay on
+     * their benches.
+     */
+    Result turn() {
+        Level level = level();
+        if (level == null) return Result.NONE;
+        if (drive != null) return Result.MOVING;
+        if (!place.shell()) return Result.NOT_SHELL;
+        if (!loaded(level, cells.keySet())) return Result.NOT_LOADED;
+        if (open != 0) doors(0, false);
+        Place from = place;
+        Track.Side heading = from.heading();
+        int length = CarLayout.LENGTH * from.cars();
+        Track.Pos other = cellPos(heading.dx * (length - 1), 0, heading.dz * (length - 1));
+        clearBlocks(level);
+        remember(new Place(from.world(), other, heading.opposite(), from.cars(), true));
+        // The same ground held the set a moment ago, so this finds the rails again and nothing in the way.
+        survey(level, other, heading.opposite());
+        write();
+        cells.forEach((pos, cell) -> {
+            if (cell.id() != 0) level.setBlock(at(pos), Block.get(cell.id(), cell.data()), true, false);
+        });
+        Track.Pos chair = driverChair();
+        Track.Side right = CarLayout.right(place.heading());
+        for (CarSeat seat : seats) {
+            if (seat.closed) continue;
+            if (seat.driver) {
+                carry(seat, chair.x() + 0.5, chair.y(), chair.z() + 0.5, yaw(place.heading().opposite()));
+                seat.aisle = new Vector3(chair.x() - right.dx + 0.5, chair.y(), chair.z() - right.dz + 0.5);
+            } else if (driverSpot(new Track.Pos(seat.getFloorX(), seat.getFloorY(), seat.getFloorZ())) != 0) {
+                seat.close();
+            }
+        }
+        hide();
+        refresh();
+        return Result.TURNED;
     }
 
     /** Notes where everybody sits, counted in the car it is in, and holds them to their seats. */
