@@ -9,7 +9,8 @@
       "Geometry.left",
       "Geometry.right",
       "Geometry.both",
-      "Geometry.cover"
+      "Geometry.cover",
+      "Geometry.tail"
      ]
     }
    },

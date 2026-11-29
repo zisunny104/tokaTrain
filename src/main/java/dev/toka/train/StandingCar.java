@@ -72,9 +72,16 @@ final class StandingCar implements Listener {
         taken.clear();
         if (next == null) return;
         for (CarLayout.Cell cell : CarLayout.cells(next.heading(), next.cars()))
-            // Under an entity the same places are filled, with blocks that cannot be seen.
+            // Under an entity the same places are filled, with blocks that cannot be seen, and the way through is lit.
             cells.put(new Track.Pos(next.origin().x() + cell.x(), next.origin().y() + cell.y(), next.origin().z() + cell.z()),
-                    next.shell() && cell.id() != 0 ? new CarLayout.Cell(cell.x(), cell.y(), cell.z(), Block.BARRIER, 0, cell.side()) : cell);
+                    next.shell() ? unseen(next.heading(), cell) : cell);
+    }
+
+    private static CarLayout.Cell unseen(Track.Side heading, CarLayout.Cell cell) {
+        if (cell.id() != 0) return new CarLayout.Cell(cell.x(), cell.y(), cell.z(), Block.BARRIER, 0, cell.side());
+        // An entity gives no light: every fourth block of the way through has an unseen light at head height.
+        int along = cell.x() * heading.dx + cell.z() * heading.dz;
+        return cell.y() == 2 && along % 4 == 2 ? new CarLayout.Cell(cell.x(), cell.y(), cell.z(), Block.LIGHT_BLOCK, 15, 0) : cell;
     }
 
     private void write() {
@@ -229,7 +236,8 @@ final class StandingCar implements Listener {
 
     /**
      * Puts the entities on cars that have them and are missing theirs, after a restart or once the chunk is loaded
-     * again: one in the middle of each car, and a cover on each outer end of the set.
+     * again: one in the middle of each car, and an end piece on each outer end of the set,
+     * the front being the end toward the way the cars were set down.
      */
     void refresh() {
         Level level = level();
@@ -243,8 +251,8 @@ final class StandingCar implements Listener {
                     place.origin().z() + heading.dz * middle + 0.5);
             if (level.getChunkIfLoaded(position.getFloorX() >> 4, position.getFloorZ() >> 4) == null) continue;
             skin(level, position, yaw(heading), open);
-            if (i == 0) skin(level, position, yaw(heading.opposite()), CarModel.COVER);
-            if (i == place.cars() - 1) skin(level, position, yaw(heading), CarModel.COVER);
+            if (i == 0) skin(level, position, yaw(heading.opposite()), CarModel.BACK);
+            if (i == place.cars() - 1) skin(level, position, yaw(heading), CarModel.FRONT);
         }
     }
 

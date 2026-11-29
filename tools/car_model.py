@@ -12,13 +12,16 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 PACK = Path(__file__).resolve().parent.parent / 'src/main/resources/assets/resource_pack'
-VERSION = [0, 5, 0]
+VERSION = [0, 6, 0]
 
 COLOURS = {
     'body': (214, 218, 222), 'stripe': (36, 84, 160), 'roof': (66, 70, 78), 'door': (224, 122, 40),
     'floor': (104, 108, 114), 'seat': (44, 104, 170), 'bellows': (32, 32, 36), 'frame': (52, 55, 62),
     'wheel': (24, 24, 26), 'pole': (236, 190, 40), 'light': (255, 248, 214), 'inside': (232, 228, 216),
+    'tail': (232, 36, 36), 'signal': (255, 150, 20), 'unlit': (92, 70, 48),
 }
+# These shine in the dark: the material takes a low alpha as light of its own.
+GLOWING = {'light', 'tail', 'signal'}
 NAMES = list(COLOURS)
 
 cubes = []
@@ -85,7 +88,7 @@ def car(open_right=False, open_left=False):
     box('roof', -24, 24, 40, 44, -96, 96)
     box('roof', -20, 20, 44, 47, -94, 94)
     box('roof', -13, 13, 47, 49, -64, 64)
-    box('light', -3, 3, 39.5, 40, -80, 80)
+    both('light', 9, 12, 39, 40, -86, 86)
     for end in (-1, 1):
         # the shell goes half a block past the saloon, leaving a small landing before the gangway
         near, far = sorted((end * 88, end * 96))
@@ -110,18 +113,31 @@ def car(open_right=False, open_left=False):
         near, far = sorted((end * 102, end * 104))
         both('frame', 9, 13, -4, 36, near, far)
         box('frame', -9, 9, 33, 36, near, far)
+    indicators(open_right, open_left)
 
 
-def cover():
+def indicators(open_right, open_left):
+    """A small lamp over each doorway, lit while its doors are open."""
+    for sign, lit in ((-1, open_right), (1, open_left)):
+        for z0 in (-56, 24):
+            x0, x1 = sorted((sign * 24, sign * 24.4))
+            box('signal' if lit else 'unlit', x0, x1, 36.5, 39, z0 + 13, z0 + 19)
+
+
+def cover(lamp='light'):
     """The shut door in the gangway at an outer end of the set, drawn for the front."""
     cubes.clear()
     box('inside', -9, 9, 0, 18, -102, -100.5)
     box('inside', -9, 9, 30, 33, -102, -100.5)
     both('inside', 6, 9, 18, 30, -102, -100.5)
+    # lamps on the end wall: white at the front of the set, red at its back
+    both(lamp, 14, 19, 3, 8, -96.6, -96)
+    both(lamp, 3, 8, 36.5, 39.5, -104.6, -104)
 
 
 GEOMETRIES = {'closed': lambda: car(), 'left': lambda: car(open_left=True), 'right': lambda: car(open_right=True),
-              'both': lambda: car(True, True), 'cover': cover}
+              'both': lambda: car(True, True), 'cover': cover,
+              'tail': lambda: cover('tail')}
 
 
 def uv(colour):
@@ -141,7 +157,7 @@ def pack():
         'version': VERSION, 'min_engine_version': [1, 20, 0]}, 'modules': [
         {'type': 'resources', 'uuid': 'b4c3a7d9-1e25-4a8f-8b66-0f5d9c2e7a41', 'version': VERSION}]})
     write('entity/toka_car.entity.json', {'format_version': '1.10.0', 'minecraft:client_entity': {'description': {
-        'identifier': 'toka:car', 'materials': {'default': 'entity_alphatest'},
+        'identifier': 'toka:car', 'materials': {'default': 'entity_emissive_alpha'},
         'textures': {'default': 'textures/entity/toka_car'},
         'geometry': {name: 'geometry.toka_car_' + name for name in GEOMETRIES},
         'render_controllers': ['controller.render.toka_car']}}})
@@ -166,7 +182,7 @@ def pack():
     draw = ImageDraw.Draw(texture)
     for i, name in enumerate(NAMES):
         x, y = i % 4 * 16, i // 4 * 16
-        draw.rectangle([x, y, x + 15, y + 15], fill=COLOURS[name])
+        draw.rectangle([x, y, x + 15, y + 15], fill=COLOURS[name] + (10 if name in GLOWING else 255,))
     (PACK / 'textures/entity').mkdir(parents=True, exist_ok=True)
     texture.save(PACK / 'textures/entity/toka_car.png')
 

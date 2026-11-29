@@ -15,8 +15,8 @@ import cn.nukkit.nbt.tag.CompoundTag;
  */
 public class CarModel extends Entity implements CustomEntity {
     static final String IDENTIFIER = "toka:car";
-    /** The geometries after the door states 0 (shut), 1 (left open), 2 (right open) and 3 (both). */
-    static final int COVER = 4;
+    /** The geometries after the door states 0 (shut), 1 (left open), 2 (right open) and 3 (both): the two set ends. */
+    static final int FRONT = 4, BACK = 5;
     private static EntityDefinition definition;
 
     public CarModel(FullChunk chunk, CompoundTag nbt) {
