@@ -477,7 +477,7 @@ final class StandingCar implements Listener {
         Player player = event.getPlayer();
         if (!desks.remove(event.getFormID(), player.getName())) return;
         if (!(event.getResponse() instanceof FormResponseSimple response)) return;
-        if (place == null || !(player.riding instanceof CarSeat seat && seat.driver)) return;
+        if (place == null || !(player.riding instanceof CarSeat seat && (drive != null ? mayStop(seat, player) : seat.driver))) return;
         int button = response.getClickedButtonId();
         if (drive != null) {
             if (button == 0) plugin.tell(player, "car." + brake().name());
@@ -634,9 +634,14 @@ final class StandingCar implements Listener {
         return drive.stop() ? Result.OK : Result.NO_STOP;
     }
 
+    /** The driver, and an administrator from any seat, so a moving set can always be stopped. */
+    private static boolean mayStop(CarSeat seat, Player player) {
+        return seat.driver || player.hasPermission("tokatrain.admin");
+    }
+
     /** Somebody pressed to get up but is held: the driver gets the desk, a passenger on the way is told to wait. */
     void keptSeated(CarSeat seat, Player player) {
-        if (seat.driver) desk(player);
+        if (mayStop(seat, player)) desk(player);
         else plugin.tell(player, "car.keepSeated");
     }
 
