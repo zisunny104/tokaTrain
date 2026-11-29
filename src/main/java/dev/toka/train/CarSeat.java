@@ -1,14 +1,12 @@
 package dev.toka.train;
 
 import cn.nukkit.Player;
-import cn.nukkit.entity.Attribute;
 import cn.nukkit.entity.Entity;
 import cn.nukkit.entity.EntityRideable;
 import cn.nukkit.level.format.FullChunk;
 import cn.nukkit.math.Vector3;
 import cn.nukkit.math.Vector3f;
 import cn.nukkit.nbt.tag.CompoundTag;
-import cn.nukkit.network.protocol.UpdateAttributesPacket;
 import cn.nukkit.plugin.Plugin;
 
 /** Somebody sitting on a bench of a car: an unseen entity that is there only while ridden. */
@@ -34,19 +32,6 @@ public final class CarSeat extends CarModel implements EntityRideable {
         this.aisle = aisle;
         this.height = height;
         setDataFlag(DATA_FLAGS, DATA_FLAG_INVISIBLE, true);
-    }
-
-    @Override
-    public boolean mountEntity(Entity entity, byte mode) {
-        boolean mounted = super.mountEntity(entity, mode);
-        if (mounted && entity instanceof Player player) {
-            // The client draws hearts for what it rides; a seat has none to show.
-            var packet = new UpdateAttributesPacket();
-            packet.entityId = getId();
-            packet.entries = new Attribute[]{Attribute.getAttribute(Attribute.MAX_HEALTH).setMaxValue(0).setValue(0)};
-            player.dataPacket(packet);
-        }
-        return mounted;
     }
 
     @Override
