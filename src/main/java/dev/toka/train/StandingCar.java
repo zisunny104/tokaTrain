@@ -283,7 +283,8 @@ final class StandingCar implements Listener {
             return true;
         });
         if (aboard.isEmpty()) return;
-        String text = plugin.text(drive == null ? open == 0 ? "status.closed" : "status.open"
+        String text = // Door bit 1 is the side on the right of somebody facing the head, bit 2 the left one.
+        plugin.text(drive == null ? new String[]{"status.closed", "status.openRight", "status.openLeft", "status.openBoth"}[open]
                 : running == null ? "status.halted" : drive.stopping() ? "status.stopping" : "status.driving");
         for (Player player : aboard) {
             topBar.show(player, text);

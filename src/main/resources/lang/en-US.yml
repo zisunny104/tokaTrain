@@ -69,7 +69,9 @@ face:
   EAST: "E"
 status:
   closed: "§bStopped §7doors closed"
-  open: "§bStopped §adoors open"
+  openLeft: "§bStopped §aleft doors open §7(facing the head)"
+  openRight: "§bStopped §aright doors open §7(facing the head)"
+  openBoth: "§bStopped §adoors open on both sides"
   driving: "§eMoving §7stay seated"
   stopping: "§6Stopping"
   halted: "§cHalted"
