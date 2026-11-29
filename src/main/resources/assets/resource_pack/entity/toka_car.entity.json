@@ -1,0 +1,20 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "toka:car",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/toka_car"
+   },
+   "geometry": {
+    "default": "geometry.toka_car"
+   },
+   "render_controllers": [
+    "controller.render.toka_car"
+   ]
+  }
+ }
+}

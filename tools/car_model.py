@@ -1,0 +1,159 @@
+"""Writes the resource pack of the car (assets/resource_pack): model, texture and client entity. Run from anywhere.
+
+Units are 1/16 block. x is across (the car is 48 wide), y is up from the floor one walks on, z is along the car
+(a body of 176 and a connection of 16 at each end). With "--preview file.png" a rough picture is drawn as well.
+"""
+import json
+import sys
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+PACK = Path(__file__).resolve().parent.parent / 'src/main/resources/assets/resource_pack'
+VERSION = [0, 1, 0]
+
+COLOURS = {
+    'body': (214, 218, 222), 'stripe': (36, 84, 160), 'roof': (66, 70, 78), 'door': (224, 122, 40),
+    'floor': (104, 108, 114), 'seat': (44, 104, 170), 'bellows': (32, 32, 36), 'frame': (52, 55, 62),
+    'wheel': (24, 24, 26), 'pole': (236, 190, 40), 'light': (255, 248, 214), 'inside': (232, 228, 216),
+}
+NAMES = list(COLOURS)
+
+cubes = []
+
+
+def box(colour, x0, x1, y0, y1, z0, z1):
+    cubes.append((colour, (x0, y0, z0), (x1 - x0, y1 - y0, z1 - z0)))
+
+
+def both(colour, x0, x1, y0, y1, z0, z1):
+    """The same piece on the right and on the left."""
+    box(colour, x0, x1, y0, y1, z0, z1)
+    box(colour, -x1, -x0, y0, y1, z0, z1)
+
+
+def wall(z0, z1, windows):
+    """A stretch of side wall between doors: panel, stripe, windows between pillars, top."""
+    both('body', 22, 24, 0, 10, z0, z1)
+    both('stripe', 22, 24, 10, 14, z0, z1)
+    both('body', 22, 24, 14, 18, z0, z1)
+    both('body', 22, 24, 33, 40, z0, z1)
+    pane = (z1 - z0 - 3 * (windows + 1)) / windows
+    for i in range(windows + 1):
+        start = z0 + i * (pane + 3)
+        both('body', 22, 24, 18, 33, start, start + 3)
+    # bench along the wall, with its back, and a pole at either end
+    both('seat', 13, 22, 5, 8, z0 + 2, z1 - 2)
+    both('seat', 20, 22, 8, 17, z0 + 2, z1 - 2)
+    both('frame', 18, 22, 0, 5, z0 + 2, z0 + 4)
+    both('frame', 18, 22, 0, 5, z1 - 4, z1 - 2)
+    both('pole', 12, 13, 0, 40, z0 + 1, z0 + 2)
+    both('pole', 12, 13, 0, 40, z1 - 2, z1 - 1)
+
+
+def doors(z0):
+    """A doorway of two blocks with two sliding leaves, shut."""
+    both('body', 22, 24, 36, 40, z0, z0 + 32)
+    for leaf in (z0, z0 + 16):
+        both('door', 22, 23, 0, 15, leaf, leaf + 16)
+        both('door', 22, 23, 31, 36, leaf, leaf + 16)
+        both('door', 22, 23, 15, 31, leaf, leaf + 4)
+        both('door', 22, 23, 15, 31, leaf + 12, leaf + 16)
+    both('frame', 22.5, 23.5, 0, 36, z0 + 15.5, z0 + 16.5)
+
+
+def model():
+    box('floor', -24, 24, -4, 0, -88, 88)
+    box('frame', -21, 21, -9, -4, -86, 86)
+    for centre in (-64, 64):
+        box('frame', -17, 17, -13, -9, centre - 16, centre + 16)
+        for axle in (centre - 9, centre + 9):
+            both('wheel', 14, 17, -16, -8, axle - 4, axle + 4)
+    wall(-88, -56, 2)
+    wall(-24, 24, 3)
+    wall(56, 88, 2)
+    doors(-56)
+    doors(24)
+    box('roof', -24, 24, 40, 44, -88, 88)
+    box('roof', -19, 19, 44, 47, -86, 86)
+    box('roof', -12, 12, 47, 49, -60, 60)
+    box('light', -3, 3, 39.5, 40, -80, 80)
+    for end in (-1, 1):
+        inner, outer = sorted((end * 86, end * 88))
+        both('inside', 8, 22, 0, 40, inner, outer)
+        box('inside', -8, 8, 32, 40, inner, outer)
+        near, far = sorted((end * 88, end * 104))
+        box('floor', -10, 10, -4, 0, near, far)
+        both('bellows', 10, 13, -4, 36, near, far)
+        box('bellows', -10, 10, 33, 36, near, far)
+
+
+def uv(colour):
+    i = NAMES.index(colour)
+    return [i % 4 * 16 + 4, i // 4 * 16 + 4]
+
+
+def write(path, data):
+    target = PACK / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(data, indent=1) + '\n', encoding='utf-8')
+
+
+def pack():
+    write('manifest.json', {'format_version': 2, 'header': {
+        'name': 'tokaTrain', 'description': 'tokaTrain 車廂', 'uuid': '6f1d1a52-9a43-4f4e-9d0b-3c8a2b7e5c10',
+        'version': VERSION, 'min_engine_version': [1, 20, 0]}, 'modules': [
+        {'type': 'resources', 'uuid': 'b4c3a7d9-1e25-4a8f-8b66-0f5d9c2e7a41', 'version': VERSION}]})
+    write('entity/toka_car.entity.json', {'format_version': '1.10.0', 'minecraft:client_entity': {'description': {
+        'identifier': 'toka:car', 'materials': {'default': 'entity_alphatest'},
+        'textures': {'default': 'textures/entity/toka_car'}, 'geometry': {'default': 'geometry.toka_car'},
+        'render_controllers': ['controller.render.toka_car']}}})
+    write('render_controllers/toka_car.render_controllers.json', {'format_version': '1.8.0', 'render_controllers': {
+        'controller.render.toka_car': {'geometry': 'Geometry.default', 'materials': [{'*': 'Material.default'}],
+                                       'textures': ['Texture.default']}}})
+    faces = ('north', 'south', 'east', 'west', 'up', 'down')
+    write('models/entity/toka_car.geo.json', {'format_version': '1.12.0', 'minecraft:geometry': [{
+        'description': {'identifier': 'geometry.toka_car', 'texture_width': 64, 'texture_height': 64,
+                        'visible_bounds_width': 16, 'visible_bounds_height': 6, 'visible_bounds_offset': [0, 1, 0]},
+        'bones': [{'name': 'car', 'pivot': [0, 0, 0], 'cubes': [
+            {'origin': list(origin), 'size': list(size), 'uv': {f: {'uv': uv(c), 'uv_size': [8, 8]} for f in faces}}
+            for c, origin, size in cubes]}]}]})
+    texture = Image.new('RGBA', (64, 64), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(texture)
+    for i, name in enumerate(NAMES):
+        x, y = i % 4 * 16, i // 4 * 16
+        draw.rectangle([x, y, x + 15, y + 15], fill=COLOURS[name])
+    (PACK / 'textures/entity').mkdir(parents=True, exist_ok=True)
+    texture.save(PACK / 'textures/entity/toka_car.png')
+
+
+def preview(path):
+    """Isometric picture from above the right side, roof left off on the second view to show the inside."""
+    def project(x, y, z, top):
+        return 500 + (z * 3.4 - x * 2.2), top + (z * 1.1 + x * 1.7) - y * 3.0
+
+    image = Image.new('RGB', (1100, 1250), (150, 190, 225))
+    draw = ImageDraw.Draw(image)
+    for top, roof in ((330, True), (860, False)):
+        parts = [c for c in cubes if roof or (c[0] != 'roof' and c[1][1] < 36 and not (c[1][0] > 21 and c[0] != 'seat'))]
+        faces = []
+        for colour, (x, y, z), (w, h, d) in parts:
+            step = 8.0
+            n = max(1, int(d // step))
+            for i in range(n):
+                a, b = z + d * i / n, z + d * (i + 1) / n
+                faces.append((colour, 1.0, [(x, y + h, a), (x + w, y + h, a), (x + w, y + h, b), (x, y + h, b)]))
+                faces.append((colour, 0.8, [(x + w, y, a), (x + w, y + h, a), (x + w, y + h, b), (x + w, y, b)]))
+            faces.append((colour, 0.62, [(x, y, z + d), (x + w, y, z + d), (x + w, y + h, z + d), (x, y + h, z + d)]))
+        # farther first: the viewer is toward +x, +y and +z
+        faces.sort(key=lambda f: sum(p[0] * 0.55 + p[1] * 0.65 + p[2] * 0.25 for p in f[2]) / 4)
+        for colour, shade, points in faces:
+            draw.polygon([project(*p, top) for p in points], fill=tuple(int(v * shade) for v in COLOURS[colour]))
+    image.save(path)
+
+
+model()
+pack()
+if '--preview' in sys.argv:
+    preview(sys.argv[sys.argv.index('--preview') + 1])
+print(len(cubes), 'cubes')

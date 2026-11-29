@@ -13,6 +13,7 @@ help:
     - "§e/train schedule <路線> <秒|off> [節數] §7- §b定時發車"
     - "§e/train delete <路線> §7- §b刪除路線"
     - "§e/train car place [n]|open left|right|both|close|remove §7- §b試做車廂（面向車身方向；place 後可加節數）"
+    - "§e/train car model|unmodel §7- §b實體車廂樣品（只能看）"
     - "§e/train clear|reload §7- §b收回所有列車／重新讀取"
 cmd:
   noPermission: "§c您沒有權限。"
@@ -74,3 +75,7 @@ car:
   NOT_FREE: "§c車廂範圍內有方塊，請清空寬 3 的空間（鐵軌以上高 3 格）。"
   NOT_LOADED: "§c車廂所在區塊未載入。"
   SHORT_STATION: "§e已放置，車站比列車短（每節 13 格），超出的部分在站外。"
+model:
+  shown: "§a已召喚樣品。看不到時，重新進入伺服器並接受資源包。"
+  removed: "§a已移除 {0} 個樣品。"
+  restart: "§c實體尚未註冊，需要重啟伺服器。"

@@ -17,6 +17,13 @@ public final class Main extends PluginBase {
     private Recorder recorder;
     private StandingCar car;
 
+    private final java.util.List<CarModel> models = new java.util.ArrayList<>();
+
+    @Override
+    public void onLoad() {
+        CarModel.register();
+    }
+
     @Override
     public void onEnable() {
         saveDefaultConfig();
@@ -39,6 +46,7 @@ public final class Main extends PluginBase {
     public void onDisable() {
         if (signs != null) signs.unregister();
         if (trains != null) trains.clear();
+        clearModels();
     }
 
     String text(String key, Object... args) {
@@ -123,6 +131,14 @@ public final class Main extends PluginBase {
                 result = car.place(player, cars);
             }
             case "remove" -> result = car.remove();
+            case "model" -> {
+                model(sender);
+                return;
+            }
+            case "unmodel" -> {
+                tell(sender, "model.removed", clearModels());
+                return;
+            }
             case "close" -> result = car.doors(0, false);
             case "open" -> {
                 String side = args[2].toLowerCase(Locale.ROOT);
@@ -138,6 +154,35 @@ public final class Main extends PluginBase {
             }
         }
         tell(sender, "car." + result.name());
+    }
+
+    /** Shows a sample of the car as an entity where the player stands, along the way they look. */
+    private void model(CommandSender sender) {
+        if (!(sender instanceof Player player)) {
+            tell(sender, "cmd.playerOnly");
+            return;
+        }
+        if (!CarModel.registered()) {
+            tell(sender, "model.restart");
+            return;
+        }
+        Track.Side heading = Signs.facing(player.getYaw());
+        // The floor of the car is one block above what the player stands on, or above the rail.
+        var position = new cn.nukkit.math.Vector3(player.getFloorX() + 0.5, player.getFloorY() + 1, player.getFloorZ() + 0.5);
+        var chunk = player.getLevel().getChunk(player.getFloorX() >> 4, player.getFloorZ() >> 4, false);
+        var nbt = cn.nukkit.entity.Entity.getDefaultNBT(position);
+        var model = new CarModel(chunk, nbt);
+        model.setRotation(heading.dz != 0 ? 0 : 90, 0);
+        model.spawnToAll();
+        models.add(model);
+        tell(sender, "model.shown");
+    }
+
+    private int clearModels() {
+        int count = models.size();
+        models.forEach(CarModel::close);
+        models.clear();
+        return count;
     }
 
     private void bind(CommandSender sender) {
