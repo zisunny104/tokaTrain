@@ -45,7 +45,7 @@ public final class Main extends PluginBase {
     public void onDisable() {
         if (signs != null) signs.unregister();
         if (trains != null) trains.clear();
-        if (car != null) car.hide();
+        if (car != null) car.shutdown();
     }
 
     String text(String key, Object... args) {
@@ -131,6 +131,8 @@ public final class Main extends PluginBase {
             }
             case "remove", "delete" -> result = car.remove();
             case "close" -> result = car.doors(0, false);
+            case "start" -> result = car.depart();
+            case "stop" -> result = car.brake();
             case "open" -> {
                 String side = args[2].toLowerCase(Locale.ROOT);
                 if (!java.util.List.of("left", "right", "both").contains(side)) {

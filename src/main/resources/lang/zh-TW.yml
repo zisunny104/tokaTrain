@@ -12,7 +12,7 @@ help:
     - "§e/train run <路線> [節數] §7- §b立刻發車"
     - "§e/train schedule <路線> <秒|off> [節數] §7- §b定時發車"
     - "§e/train delete|remove <路線> §7- §b刪除路線"
-    - "§e/train car place [n]|open left|right|both|close|remove|delete §7- §b試做車廂（面向車身方向；place 後可加節數）"
+    - "§e/train car place [n]|open left|right|both|start|stop|close|remove|delete §7- §b試做車廂（面向車身方向；place 後可加節數）"
     - "§e/train car show [節數] §7- §b實體外觀的車廂（可走進去，開關門與收掉同上）"
     - "§e/train clear|reload §7- §b收回所有列車／重新讀取"
 cmd:
@@ -68,6 +68,10 @@ face:
   WEST: "W（西）"
   EAST: "E（東）"
 desk:
+  depart: "發車"
+  stop: "到下一個可停處停車"
+  keep: "繼續行駛"
+  running: "行駛中。"
   title: "駕駛台"
   content: "選擇要操作的車門（以車頭方向為準）。"
   left: "開左側車門"
@@ -76,6 +80,13 @@ desk:
   close: "關閉車門"
   seated: "§a已坐上駕駛座，右鍵操作台開關車門，潛行起身。"
 car:
+  MOVING: "§c列車行駛中。"
+  NOT_SHELL: "§c只有 /train car show 的車廂可以行駛。"
+  NO_SEAT: "§c座位不夠，無法發車。"
+  NOT_MOVING: "§c列車沒有在行駛。"
+  NO_STOP: "§e這裡無法停靠（需要整列長度的平直鐵軌），可再發車或 /train car remove。"
+  arrived: "§a到站，潛行起身。"
+  keepSeated: "§e行駛中請坐好。"
   OK: "§a完成。"
   EXISTS: "§c已經有一節車了，先 /train car remove。"
   NONE: "§c目前沒有車廂。"

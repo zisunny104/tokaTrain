@@ -12,15 +12,19 @@ import cn.nukkit.plugin.Plugin;
 /** Somebody sitting on a bench of a car: an unseen entity that is there only while ridden. */
 public final class CarSeat extends CarModel implements EntityRideable {
     private final Plugin plugin;
+    private final StandingCar car;
     /** Where somebody getting up is put. */
-    private final Vector3 aisle;
+    Vector3 aisle;
+    /** Set while the car drives: getting up is not possible then. */
+    boolean locked;
     private final float height;
     /** Whether this is the chair of the driver. */
     boolean driver;
 
-    CarSeat(Plugin plugin, FullChunk chunk, CompoundTag nbt, Vector3 aisle, float height) {
+    CarSeat(Plugin plugin, StandingCar car, FullChunk chunk, CompoundTag nbt, Vector3 aisle, float height) {
         super(chunk, nbt);
         this.plugin = plugin;
+        this.car = car;
         this.aisle = aisle;
         this.height = height;
         setDataFlag(DATA_FLAGS, DATA_FLAG_INVISIBLE, true);
@@ -43,7 +47,7 @@ public final class CarSeat extends CarModel implements EntityRideable {
 
     @Override
     public boolean onUpdate(int currentTick) {
-        if (!closed && passengers.isEmpty()) close();
+        if (!closed && !locked && passengers.isEmpty()) close();
         return !closed;
     }
 
@@ -52,6 +56,14 @@ public final class CarSeat extends CarModel implements EntityRideable {
         boolean left = super.dismountEntity(entity, sendLinks);
         if (!left || !plugin.isEnabled()) return left;
         plugin.getServer().getScheduler().scheduleDelayedTask(plugin, () -> {
+            // Not refusing in the first place keeps leaving the server and being sent elsewhere working; somebody who
+            // is still right there only meant to get up.
+            if (locked && !closed && entity instanceof Player player && player.isOnline() && player.isAlive()
+                    && player.riding == null && player.level == level && player.distanceSquared(this) < 25) {
+                mountEntity(player);
+                car.keptSeated(this, player);
+                return;
+            }
             // Not when getting up was part of going somewhere else.
             if (entity instanceof Player player && player.isOnline() && player.riding == null && player.level == level
                     && player.distanceSquared(this) < 9) player.teleport(aisle);

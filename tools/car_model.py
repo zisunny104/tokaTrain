@@ -12,7 +12,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 PACK = Path(__file__).resolve().parent.parent / 'src/main/resources/assets/resource_pack'
-VERSION = [0, 12, 0]
+VERSION = [0, 13, 0]
 
 COLOURS = {
     'body': (214, 218, 222), 'stripe': (36, 84, 160), 'roof': (66, 70, 78), 'door': (224, 122, 40),
@@ -151,6 +151,11 @@ def car(open_right=False, open_left=False, head=False):
         # only half a block of gangway shows, in the middle, meeting the next car's
         near, far = sorted((end * 96, end * 104))
         box('floor', -9, 9, -4, 0, near, far)
+        # the floor between cars gives: folds of rubber, with a steel tread plate lying over the middle
+        for i in range(8):
+            box('bellows' if i % 2 == 0 else 'frame', -9, 9, 0, 0.3, *sorted((end * (96 + i), end * (97 + i))))
+        box('floor', -7, 7, 0.3, 0.7, *sorted((end * 93, end * 99)))
+        both('pole', 6, 7, 0.7, 0.9, *sorted((end * 93, end * 99)))
         near, far = sorted((end * 96, end * 102))
         both('bellows', 9, 11, -4, 33, near, far)
         box('bellows', -11, 11, 33, 35, near, far)

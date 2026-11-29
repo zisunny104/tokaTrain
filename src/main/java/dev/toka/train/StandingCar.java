@@ -22,12 +22,14 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Cars standing as real blocks, one set at a time while they are being tried out. The floor takes the place of the rail
+ * Cars standing as real blocks, one set at a time while they are being tried out. A set shown by entities can drive off:
+ * its blocks are taken away, the rails put back, and the entities and whoever sits in them move along the line until it
+ * stands again. The floor takes the place of the rail
  * under the middle; everything else goes into free space, and ground already beside the rail is left as the floor there.
  * Where the cars stand and which rails they took is written down before the first block is set, to put everything back.
  */
 final class StandingCar implements Listener {
-    enum Result { OK, EXISTS, NONE, NO_STRAIGHT, NOT_FREE, NOT_LOADED, SHORT_STATION, NO_ENTITY }
+    enum Result { OK, EXISTS, NONE, NO_STRAIGHT, NOT_FREE, NOT_LOADED, SHORT_STATION, NO_ENTITY, MOVING, NOT_SHELL, NO_SEAT, NOT_MOVING, NO_STOP }
 
     private record Rail(int id, int data) {}
 
@@ -38,12 +40,21 @@ final class StandingCar implements Listener {
     private Place place;
     /** Open doors: 1 the left ones, 2 the right ones. */
     private int open;
-    private final java.util.List<CarModel> skins = new java.util.ArrayList<>();
+    private record Skin(CarModel entity, int car, boolean backward) {}
+
+    /** Somebody aboard a moving set: where the seat is in which car, forward of its middle and right of the way. */
+    private record Rider(CarSeat seat, Player player, int car, double forward, double right) {}
+
+    private final java.util.List<Skin> skins = new java.util.ArrayList<>();
+    private final java.util.List<Rider> riders = new java.util.ArrayList<>();
+    /** The run of a set that has driven off; its blocks are not there while this is set. */
+    private Drive drive;
+    private cn.nukkit.scheduler.TaskHandler running;
     private final java.util.List<CarSeat> seats = new java.util.ArrayList<>();
     /** Counts the door changes, so that doors somebody else has moved since are not shut by an earlier click. */
     private int doorChange;
     private final Map<String, Integer> clicked = new HashMap<>();
-    private static final String[] DESK = {"left", "right", "both", "close"};
+    private static final String[] DESK = {"left", "right", "both", "close", "depart"}, RUNNING = {"stop", "keep"};
     /** Who each desk form that is open belongs to. */
     private final Map<Integer, String> desks = new HashMap<>();
     /** The blocks of the standing car by position. */
@@ -98,7 +109,8 @@ final class StandingCar implements Listener {
     private void write() {
         Config config = new Config(file, Config.YAML);
         var all = new java.util.LinkedHashMap<String, Object>();
-        if (place != null) {
+        // A set on its way is not written down: should the server stop, the rails are already back.
+        if (place != null && drive == null) {
             all.put("world", place.world());
             all.put("x", place.origin().x());
             all.put("y", place.origin().y());
@@ -140,7 +152,7 @@ final class StandingCar implements Listener {
         var rails = Trains.rails(level);
         int straight = heading.dz != 0 ? 0 : 1;
         int length = CarLayout.LENGTH * cars;
-        boolean stations = plugin.getConfig().getBoolean("powered-rails", true);
+        boolean stations = shell ? plugin.getConfig().getBoolean("car-stations", false) : plugin.getConfig().getBoolean("powered-rails", true);
         var station = stations ? Track.stretch(rails, pos -> level.getBlockIdAt(pos.x(), pos.y(), pos.z()) == Block.POWERED_RAIL, origin)
                 : java.util.List.<Track.Pos>of();
         if (!station.isEmpty()) {
@@ -201,6 +213,7 @@ final class StandingCar implements Listener {
     Result doors(int side, boolean open) {
         Level level = level();
         if (level == null) return Result.NONE;
+        if (drive != null) return Result.MOVING;
         if (!loaded(level, cells.keySet())) return Result.NOT_LOADED;
         cells.forEach((pos, cell) -> {
             if (cell.side() == 0 || side != 0 && cell.side() != side) return;
@@ -212,7 +225,7 @@ final class StandingCar implements Listener {
         this.open = open ? this.open | bits : this.open & ~bits;
         doorChange++;
         write();
-        skins.forEach(CarModel::close);
+        skins.forEach(skin -> skin.entity().close());
         refresh();
         return Result.OK;
     }
@@ -223,6 +236,20 @@ final class StandingCar implements Listener {
         if (level == null) return Result.NONE;
         for (Track.Pos pos : cells.keySet())
             if (!level.loadChunk(pos.x() >> 4, pos.z() >> 4, false)) return Result.NOT_LOADED;
+        halt();
+        clearBlocks(level);
+        remember(null);
+        write();
+        hide();
+        seats.forEach(seat -> {
+            seat.locked = false;
+            if (!seat.closed) seat.close();
+        });
+        seats.clear();
+        return Result.OK;
+    }
+
+    private void clearBlocks(Level level) {
         cells.forEach((pos, cell) -> {
             if (cell.id() != 0 && level.getBlockIdAt(pos.x(), pos.y(), pos.z()) == cell.id())
                 level.setBlock(at(pos), Block.get(Block.AIR), true, false);
@@ -231,14 +258,24 @@ final class StandingCar implements Listener {
             if (level.getBlockIdAt(pos.x(), pos.y(), pos.z()) == Block.AIR)
                 level.setBlock(at(pos), Block.get(rail.id(), rail.data()), true, false);
         });
-        remember(null);
-        write();
+    }
+
+    /** For when the plugin goes: nothing keeps moving and nobody stays held. */
+    void shutdown() {
+        halt();
         hide();
         seats.forEach(seat -> {
+            seat.locked = false;
             if (!seat.closed) seat.close();
         });
         seats.clear();
-        return Result.OK;
+    }
+
+    private void halt() {
+        if (running != null) running.cancel();
+        running = null;
+        drive = null;
+        riders.clear();
     }
 
     private static float yaw(Track.Side side) {
@@ -257,8 +294,8 @@ final class StandingCar implements Listener {
      */
     void refresh() {
         Level level = level();
-        if (level == null || !place.shell() || !CarModel.registered()) return;
-        if (!skins.isEmpty() && skins.stream().noneMatch(skin -> skin.closed)) return;
+        if (level == null || drive != null || !place.shell() || !CarModel.registered()) return;
+        if (!skins.isEmpty() && skins.stream().noneMatch(skin -> skin.entity().closed)) return;
         hide();
         Track.Side heading = place.heading();
         for (int i = 0; i < place.cars(); i++) {
@@ -267,29 +304,30 @@ final class StandingCar implements Listener {
                     place.origin().z() + heading.dz * middle + 0.5);
             if (level.getChunkIfLoaded(position.getFloorX() >> 4, position.getFloorZ() >> 4) == null) continue;
             // The head car looks toward the head, which swaps which of its sides the door bits mean.
-            if (i == 0) skin(level, position, yaw(heading.opposite()), CarModel.HEAD + ((open & 1) << 1 | (open & 2) >> 1));
-            else skin(level, position, yaw(heading), open);
+            if (i == 0) skin(level, position, i, true, CarModel.HEAD + ((open & 1) << 1 | (open & 2) >> 1));
+            else skin(level, position, i, false, open);
             // Every other car draws current, and a car on its own as well.
             if (plugin.getConfig().getBoolean("pantograph", true) && (place.cars() == 1 || i % 2 == 1))
-                skin(level, position, yaw(heading), CarModel.PANTOGRAPH);
-            if (i == 0) skin(level, position, yaw(heading.opposite()), CarModel.FRONT);
-            if (i == place.cars() - 1) skin(level, position, yaw(heading), CarModel.BACK);
+                skin(level, position, i, false, CarModel.PANTOGRAPH);
+            if (i == 0) skin(level, position, i, true, CarModel.FRONT);
+            if (i == place.cars() - 1) skin(level, position, i, false, CarModel.BACK);
         }
     }
 
-    private void skin(Level level, Vector3 position, float yaw, int variant) {
+    /** @param backward whether it looks toward the head of the set, which is the way the set drives */
+    private void skin(Level level, Vector3 position, int car, boolean backward, int variant) {
         var chunk = level.getChunk(position.getFloorX() >> 4, position.getFloorZ() >> 4, false);
         var skin = new CarModel(chunk, cn.nukkit.entity.Entity.getDefaultNBT(position));
-        skin.setRotation(yaw, 0);
+        skin.setRotation(yaw(backward ? place.heading().opposite() : place.heading()), 0);
         skin.shape(variant);
         skin.spawnToAll();
-        skins.add(skin);
+        skins.add(new Skin(skin, car, backward));
     }
 
     /** Takes the entities away; the blocks stay. */
     void hide() {
         skins.forEach(skin -> {
-            if (!skin.closed) skin.close();
+            if (!skin.entity().closed) skin.entity().close();
         });
         skins.clear();
     }
@@ -333,7 +371,7 @@ final class StandingCar implements Listener {
             if (original.side() != 0) clickDoor(original.side());
             else if (spot != 0 && inside(player)) sit(player, driverChair(), true);
             else if (CarLayout.bench(original) && inside(player)) sit(player, pos, false);
-            else if (middle(original) && inside(player)) sitNear(player, pos);
+            else if (middle(original) && inside(player)) sitNear(player, pos, 3);
         }
     }
 
@@ -355,9 +393,9 @@ final class StandingCar implements Listener {
     }
 
     /** Sits down on the free bench closest to that block of the floor; the driver's chair is not given away like this. */
-    private void sitNear(Player player, Track.Pos floor) {
+    private void sitNear(Player player, Track.Pos floor, double reach) {
         Track.Pos best = null;
-        double distance = 3 * 3;
+        double distance = reach * reach;
         for (CarLayout.Cell cell : CarLayout.cells(place.heading(), place.cars())) {
             if (!CarLayout.bench(cell)) continue;
             var pos = new Track.Pos(place.origin().x() + cell.x(), place.origin().y() + cell.y(), place.origin().z() + cell.z());
@@ -392,8 +430,8 @@ final class StandingCar implements Listener {
     }
 
     private void desk(Player player) {
-        var window = new FormWindowSimple(plugin.text("desk.title"), plugin.text("desk.content"));
-        for (String button : DESK) window.addButton(new ElementButton(plugin.text("desk." + button)));
+        var window = new FormWindowSimple(plugin.text("desk.title"), plugin.text(drive == null ? "desk.content" : "desk.running"));
+        for (String button : drive == null ? DESK : RUNNING) window.addButton(new ElementButton(plugin.text("desk." + button)));
         desks.put(player.showFormWindow(window), player.getName());
     }
 
@@ -403,14 +441,161 @@ final class StandingCar implements Listener {
         if (!desks.remove(event.getFormID(), player.getName())) return;
         if (!(event.getResponse() instanceof FormResponseSimple response)) return;
         if (place == null || !(player.riding instanceof CarSeat seat && seat.driver)) return;
+        int button = response.getClickedButtonId();
+        if (drive != null) {
+            if (button == 0) plugin.tell(player, "car." + brake().name());
+            return;
+        }
         // Left and right as the driver sees them: the other way round from the heading.
-        switch (response.getClickedButtonId()) {
+        switch (button) {
             case 0 -> doors(1, true);
             case 1 -> doors(-1, true);
             case 2 -> doors(0, true);
             case 3 -> doors(0, false);
+            case 4 -> plugin.tell(player, "car." + depart().name());
             default -> { }
         }
+    }
+
+    private Track.Pos cellPos(int x, int y, int z) {
+        return new Track.Pos(place.origin().x() + x, place.origin().y() + y, place.origin().z() + z);
+    }
+
+    /** Closes the doors, seats whoever stands inside and drives toward the head. */
+    Result depart() {
+        Level level = level();
+        if (level == null) return Result.NONE;
+        if (drive != null && running != null) return Result.MOVING;
+        if (!place.shell()) return Result.NOT_SHELL;
+        if (drive == null) {
+            if (!loaded(level, cells.keySet())) return Result.NOT_LOADED;
+            if (open != 0) doors(0, false);
+            seats.removeIf(seat -> seat.closed);
+            for (Player player : java.util.List.copyOf(level.getPlayers().values())) {
+                if (player.riding != null || !inside(player)) continue;
+                var here = new Track.Pos(player.getFloorX(), place.origin().y() + 1, player.getFloorZ());
+                sitNear(player, here, 20);
+                if (player.riding == null) return Result.NO_SEAT;
+            }
+        }
+        if (drive != null) {
+            // It stopped where it could not stand: drive on from the same run.
+            running = plugin.getServer().getScheduler().scheduleRepeatingTask(plugin, this::move, 1);
+            return Result.OK;
+        }
+        Track.Side heading = place.heading();
+        int length = CarLayout.LENGTH * place.cars();
+        var straight = new java.util.ArrayList<Track.Pos>(length);
+        for (int along = length - 1; along >= 0; along--)
+            straight.add(cellPos(heading.dx * along, 0, heading.dz * along));
+        collectRiders(level);
+        clearBlocks(level);
+        cells.clear();
+        taken.clear();
+        drive = new Drive(level, straight, plugin.getConfig().getBoolean("car-stations", false));
+        write();
+        running = plugin.getServer().getScheduler().scheduleRepeatingTask(plugin, this::move, 1);
+        return Result.OK;
+    }
+
+    /** Notes where everybody sits, counted in the car it is in, and holds them to their seats. */
+    private void collectRiders(Level level) {
+        riders.clear();
+        Track.Side heading = place.heading(), right = CarLayout.right(heading);
+        for (CarSeat seat : seats) {
+            if (seat.closed || !(seat.getPassenger() instanceof Player player)) continue;
+            int dx = seat.getFloorX() - place.origin().x(), dz = seat.getFloorZ() - place.origin().z();
+            int along = dx * heading.dx + dz * heading.dz, across = dx * right.dx + dz * right.dz;
+            int car = along / CarLayout.LENGTH;
+            // Forward and right as the set drives: both the other way round from the heading.
+            riders.add(new Rider(seat, player, car, car * CarLayout.LENGTH + CarLayout.LENGTH / 2 - along, -across));
+            seat.locked = true;
+        }
+    }
+
+    private double middle(int car) {
+        return drive.position + CarLayout.LENGTH * (place.cars() - car) - 1 - CarLayout.LENGTH / 2;
+    }
+
+    private void move() {
+        Level level = level();
+        if (level == null || drive == null) return;
+        boolean arrived = drive.tick(Math.max(0.05, Math.min(0.8, plugin.getConfig().getDouble("car-speed", 0.3))));
+        for (Skin skin : skins) {
+            if (skin.entity().closed) continue;
+            CarPath.Pose pose = drive.path.pose(middle(skin.car()));
+            carry(skin.entity(), pose.x(), pose.y() + 1, pose.z(), (pose.yaw() + (skin.backward() ? 0 : 180)) % 360);
+        }
+        riders.removeIf(rider -> rider.seat().closed || !rider.player().isOnline() || rider.player().riding != rider.seat());
+        for (Rider rider : riders) {
+            CarPath.Pose pose = drive.path.pose(middle(rider.car()));
+            double[] at = pose.local(rider.forward(), rider.right());
+            carry(rider.seat(), at[0], pose.y() + 1, at[1], pose.yaw());
+        }
+        if (arrived) arrive(level);
+    }
+
+    private static void carry(cn.nukkit.entity.Entity entity, double x, double y, double z, double yaw) {
+        entity.setPosition(new Vector3(x, y, z));
+        entity.setRotation(yaw, 0);
+        entity.updatePassengers();
+        entity.updateMovement();
+    }
+
+    /** Builds the blocks again where the set has come to rest. Where it cannot stand it stays as it is, to drive on. */
+    private void arrive(Level level) {
+        running.cancel();
+        running = null;
+        if (!drive.standable()) {
+            tellDriver("car.NO_STOP");
+            return;
+        }
+        Place from = place;
+        remember(new Place(from.world(), drive.head(), drive.heading(), from.cars(), true));
+        if (!loaded(level, cells.keySet()) || survey(level, place.origin(), place.heading()) != null) {
+            cells.clear();
+            taken.clear();
+            place = from;
+            tellDriver("car.NOT_FREE");
+            return;
+        }
+        drive = null;
+        open = 0;
+        write();
+        cells.forEach((pos, cell) -> {
+            if (cell.id() != 0) level.setBlock(at(pos), Block.get(cell.id(), cell.data()), true, false);
+        });
+        Track.Side heading = place.heading(), right = CarLayout.right(heading);
+        for (Rider rider : riders) {
+            if (rider.seat().closed) continue;
+            int along = rider.car() * CarLayout.LENGTH + CarLayout.LENGTH / 2 - (int) Math.round(rider.forward());
+            int across = -(int) Math.round(rider.right());
+            Track.Pos bench = cellPos(heading.dx * along + right.dx * across, 1, heading.dz * along + right.dz * across);
+            carry(rider.seat(), bench.x() + 0.5, bench.y(), bench.z() + 0.5, yaw(heading.opposite()));
+            rider.seat().aisle = new Vector3(bench.x() - right.dx * across + 0.5, bench.y(), bench.z() - right.dz * across + 0.5);
+            rider.seat().locked = false;
+            plugin.tell(rider.player(), "car.arrived");
+        }
+        riders.clear();
+        hide();
+        refresh();
+    }
+
+    private void tellDriver(String key) {
+        for (Rider rider : riders)
+            if (rider.seat().driver) plugin.tell(rider.player(), key);
+    }
+
+    /** Stops at the next place the set can stand. */
+    Result brake() {
+        if (drive == null || running == null) return Result.NOT_MOVING;
+        return drive.stop() ? Result.OK : Result.NO_STOP;
+    }
+
+    /** Somebody pressed to get up on the way: the driver gets the desk, a passenger is told to wait. */
+    void keptSeated(CarSeat seat, Player player) {
+        if (seat.driver) desk(player);
+        else plugin.tell(player, "car.keepSeated");
     }
 
     private void clickDoor(int side) {
@@ -451,7 +636,7 @@ final class StandingCar implements Listener {
                 (alongZ ? bench.z() : place.origin().z()) + 0.5);
         var position = new Vector3(bench.x() + 0.5, bench.y(), bench.z() + 0.5);
         var chunk = player.getLevel().getChunk(bench.x() >> 4, bench.z() >> 4, false);
-        var seat = new CarSeat(plugin, chunk, cn.nukkit.entity.Entity.getDefaultNBT(position), aisle,
+        var seat = new CarSeat(plugin, this, chunk, cn.nukkit.entity.Entity.getDefaultNBT(position), aisle,
                 (float) plugin.getConfig().getDouble("seat-height", 1.5));
         seat.driver = driver;
         if (driver) plugin.tell(player, "desk.seated");
