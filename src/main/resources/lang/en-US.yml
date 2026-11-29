@@ -68,6 +68,8 @@ face:
   WEST: "W"
   EAST: "E"
 status:
+  driver: "§d[Driver]"
+  passenger: "§7[Passenger]"
   closed: "§bStopped §7doors closed"
   openLeft: "§bStopped §aleft doors open §7(facing the head)"
   openRight: "§bStopped §aright doors open §7(facing the head)"
@@ -89,6 +91,7 @@ desk:
   close: "Close doors"
   seated: "§aDriving seat: sneak for the desk; get up from there."
 car:
+  keepSeatedAdmin: "§eStay seated. (You are not driving; /train car stop stops it.)"
   drive: "§aForward speeds up, back brakes, letting go holds; sneak for the desk to stop."
   MOVING: "§cThe train is moving."
   NOT_SHELL: "§cOnly cars made by /train car show drive."

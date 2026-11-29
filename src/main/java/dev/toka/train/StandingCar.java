@@ -289,7 +289,8 @@ final class StandingCar implements Listener {
         // Blocks a tick, said as kilometres an hour with a block for a metre.
         if (drive != null) text += " §f" + Math.round(drive.speed * 20 * 3.6) + " km/h";
         for (Player player : aboard) {
-            topBar.show(player, text);
+            String role = player.riding instanceof CarSeat seat && seat.driver ? "status.driver" : "status.passenger";
+            topBar.show(player, plugin.text(role) + " " + text);
             shown.add(player);
         }
     }
@@ -479,7 +480,7 @@ final class StandingCar implements Listener {
         Player player = event.getPlayer();
         if (!desks.remove(event.getFormID(), player.getName())) return;
         if (!(event.getResponse() instanceof FormResponseSimple response)) return;
-        if (place == null || !(player.riding instanceof CarSeat seat && (drive != null ? mayStop(seat, player) : seat.driver))) return;
+        if (place == null || !(player.riding instanceof CarSeat seat && seat.driver)) return;
         int button = response.getClickedButtonId();
         if (drive != null) {
             if (button == 0) plugin.tell(player, "car." + brake().name());
@@ -654,15 +655,10 @@ final class StandingCar implements Listener {
         return drive.stop() ? Result.OK : Result.NO_STOP;
     }
 
-    /** The driver, and an administrator from any seat, so a moving set can always be stopped. */
-    private static boolean mayStop(CarSeat seat, Player player) {
-        return seat.driver || player.hasPermission("tokatrain.admin");
-    }
-
     /** Somebody pressed to get up but is held: the driver gets the desk, a passenger on the way is told to wait. */
     void keptSeated(CarSeat seat, Player player) {
-        if (mayStop(seat, player)) desk(player);
-        else plugin.tell(player, "car.keepSeated");
+        if (seat.driver) desk(player);
+        else plugin.tell(player, player.hasPermission("tokatrain.admin") ? "car.keepSeatedAdmin" : "car.keepSeated");
     }
 
     private void clickDoor(int side) {
