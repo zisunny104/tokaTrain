@@ -98,6 +98,30 @@ final class Track {
         return path;
     }
 
+    /**
+     * The unbroken run of matching rails through a start, such as the powered rails that make a station, ordered from the
+     * lower x or z to the higher; empty when the start does not match.
+     */
+    static List<Pos> stretch(Rails rails, java.util.function.Predicate<Pos> matches, Pos start) {
+        if (!matches.test(start)) return List.of();
+        var run = new java.util.LinkedList<>(List.of(start));
+        boolean front = true;
+        for (Pos first : neighbours(rails, start)) {
+            Pos previous = start, current = first;
+            while (current != null && run.size() < 128 && !run.contains(current) && matches.test(current)) {
+                if (front) run.addFirst(current);
+                else run.addLast(current);
+                Pos ahead = next(rails, previous, current);
+                previous = current;
+                current = ahead;
+            }
+            front = false;
+        }
+        Pos a = run.getFirst(), b = run.getLast();
+        if (a.x() + a.z() > b.x() + b.z()) java.util.Collections.reverse(run);
+        return new ArrayList<>(run);
+    }
+
     /** The shortest way along the rails, without the start and with the goal; empty when it is farther than {@code limit}. */
     static List<Pos> way(Rails rails, Pos start, Pos goal, int limit) {
         Map<Pos, Pos> from = new HashMap<>();

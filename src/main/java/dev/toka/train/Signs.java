@@ -209,7 +209,7 @@ final class Signs implements Listener {
         return facing >= 2 && facing <= 5 && level.isBlockPowered(place.getSideVec(cn.nukkit.math.BlockFace.fromIndex(facing).getOpposite()));
     }
 
-    /** The bound rail of the sign, else the nearest rail around it. */
+    /** The bound rail of the sign, else the nearest powered rail around it, else the nearest rail. */
     private Track.Pos rail(BlockEntitySign sign, Level level, Track.Pos at) {
         String bound = sign.namedTag.getString(BOUND);
         if (!bound.isEmpty()) {
@@ -219,11 +219,17 @@ final class Signs implements Listener {
         int radius = Math.max(1, Math.min(8, plugin.getConfig().getInt("sign-search-radius", 4)));
         var rails = Trains.rails(level);
         Track.Pos best = null;
+        boolean station = false;
+        boolean stations = plugin.getConfig().getBoolean("powered-rails", true);
         for (int x = -radius; x <= radius; x++)
             for (int y = -3; y <= 2; y++)
                 for (int z = -radius; z <= radius; z++) {
                     var pos = new Track.Pos(at.x() + x, at.y() + y, at.z() + z);
-                    if ((best == null || pos.distanceSquared(at) < best.distanceSquared(at)) && rails.shape(pos.x(), pos.y(), pos.z()) >= 0) best = pos;
+                    if (rails.shape(pos.x(), pos.y(), pos.z()) < 0) continue;
+                    boolean powered = stations && level.getBlockIdAt(pos.x(), pos.y(), pos.z()) == cn.nukkit.block.Block.POWERED_RAIL;
+                    if (best != null && (station && !powered || station == powered && pos.distanceSquared(at) >= best.distanceSquared(at))) continue;
+                    best = pos;
+                    station = powered;
                 }
         return best;
     }

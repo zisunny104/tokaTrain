@@ -103,9 +103,9 @@ final class Train {
         if (ridden()) carts.forEach(cart -> cart.broken = false);
         // One car gone takes the whole train with it.
         if (carts.isEmpty() || carts.stream().anyMatch(cart -> cart.closed || cart.broken)) return false;
-        // A powered rail under the middle of the train holds it while it has no power, so the whole train pulls in first.
+        // Powered rails are a station: without power the train holds once its middle reaches the middle of them.
         if (power != null && blocks != null) {
-            int state = power.at(blocks.get(Math.min(blocks.size() - 1, line.indexAt(head - (carts.size() - 1) * SPACING / 2 + 0.001))));
+            int state = station(head - (carts.size() - 1) * SPACING / 2);
             if (state == 1) {
                 held = true;
                 if (waiting > 0) waiting--;
@@ -138,9 +138,22 @@ final class Train {
         return true;
     }
 
+    /** The power of the station the distance is in, from its middle on; 0 before the middle and off powered rails. */
+    private int station(double distance) {
+        int at = Math.min(blocks.size() - 1, line.indexAt(distance + 0.5));
+        if (power.at(blocks.get(at)) == 0) return 0;
+        int first = at, last = at;
+        while (first > 0 && power.at(blocks.get(first - 1)) != 0) first--;
+        while (last < blocks.size() - 1 && power.at(blocks.get(last + 1)) != 0) last++;
+        double middle = (line.distanceOf(first) + line.distanceOf(last)) / 2;
+        return distance + 0.001 < middle ? 0 : power.at(blocks.get(line.indexAt(middle + 0.001)));
+    }
+
     /** A train without a recorded route finds its rails a little ahead of itself, so switches count as they are then. */
     private void extend() {
-        while (extendLimit > 0 && blocks != null && blocks.size() > 1 && line.length() - head < 4) {
+        // A station ahead is read to its far end, to know where its middle is.
+        while (extendLimit > 0 && blocks != null && blocks.size() > 1
+                && (line.length() - head < 4 || power != null && power.at(blocks.get(blocks.size() - 1)) != 0)) {
             Track.Pos next = Track.next(rails, blocks.get(blocks.size() - 2), blocks.get(blocks.size() - 1));
             if (next == null) return;
             blocks.add(next);

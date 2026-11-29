@@ -61,6 +61,14 @@ public class TrackTest {
         assertEquals(Track.Side.EAST, Trains.sideToward(rails, a, Track.Side.EAST));
     }
 
+    @Test public void stationIsTheUnbrokenRunInOneOrder() {
+        for (int x = 0; x < 6; x++) rail(x, 0, 0, 1);
+        java.util.function.Predicate<Track.Pos> powered = pos -> pos.x() >= 1 && pos.x() <= 4;
+        var run = List.of(new Track.Pos(1, 0, 0), new Track.Pos(2, 0, 0), new Track.Pos(3, 0, 0), new Track.Pos(4, 0, 0));
+        for (var start : run) assertEquals(run, Track.stretch(rails, powered, start));
+        assertEquals(List.of(), Track.stretch(rails, powered, new Track.Pos(0, 0, 0)));
+    }
+
     @Test public void signText() {
         assertEquals(Track.Side.NORTH, Signs.side("北"));
         assertNull(Signs.side(""));

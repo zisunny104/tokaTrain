@@ -64,7 +64,13 @@ final class Trains {
         Track.Rails rails = rails(level);
         if (rails.shape(stop.x(), stop.y(), stop.z()) < 0) return Result.NO_RAIL;
         if (Track.neighbours(rails, stop).isEmpty()) return Result.TOO_SHORT;
-        if (waiting(level, stop)) return Result.HERE;
+        // Powered rails by the stop are a station: the train waits with its middle at the middle of them.
+        Train.Power power = powered(level);
+        List<Track.Pos> platform = power == null ? List.of() : Track.stretch(rails, pos -> power.at(pos) != 0, stop);
+        int size = platform.size();
+        if (size > 0) stop = platform.get(size / 2);
+        Track.Pos station = stop;
+        if (waiting(level, station)) return Result.HERE;
         int cars = Math.max(1, Math.min(maxCars(), count));
         int length = needed(cars);
         Track.Side ahead = sideToward(rails, stop, onward);
@@ -72,19 +78,24 @@ final class Trains {
         Track.Side behind = null;
         for (Track.Side side : Track.Side.values())
             if (side != ahead && Track.neighbour(rails, stop, side) != null) behind = side;
-        List<Track.Pos> blocks = new ArrayList<>(behind == null ? List.of(stop) : Track.trace(rails, stop, behind, setting("approach-distance", 32, 0, 128) + length));
+        double offset = 0;
+        if (size > 0) {
+            stop = platform.get(ahead.dx + ahead.dz > 0 ? (size - 1) / 2 : size / 2);
+            offset = size % 2 == 0 ? 0.5 : 0;
+        }
+        List<Track.Pos> blocks = new ArrayList<>(behind == null ? List.of(stop) : Track.trace(rails, stop, behind, setting("approach-distance", 32, 0, 128) + length + size));
         Collections.reverse(blocks);
         int at = blocks.size() - 1;
-        List<Track.Pos> forward = Track.trace(rails, stop, ahead, length + 1);
+        List<Track.Pos> forward = Track.trace(rails, stop, ahead, length + size + 1);
         blocks.addAll(forward.subList(1, forward.size()));
         if (blocks.size() < length) return Result.TOO_SHORT;
         Line line = line(rails, blocks);
-        Train train = new Train(level, null, line, blocks, rails, setting("max-length", 1000, 16, 10000), powered(level));
+        Train train = new Train(level, null, line, blocks, rails, setting("max-length", 1000, 16, 10000), power);
         // The head stops half a train past the sign, so the middle of the train is next to it.
-        double middle = Math.min(line.length(), line.distanceOf(at) + (cars - 1) * Train.SPACING / 2);
+        double middle = Math.min(line.length(), line.distanceOf(at) + offset + (cars - 1) * Train.SPACING / 2);
         double arrival = Math.max(middle, (cars - 1) * Train.SPACING);
         train.stop(arrival, setting("boarding-seconds", 15, 3, 600) * 20);
-        train.destination(stop, arrival);
+        train.destination(station, arrival);
         return add(train, cars);
     }
 
