@@ -1,0 +1,50 @@
+help:
+  user:
+    - "§e=== 礦車 ==="
+    - "§7右鍵 §f[礦車] §7告示牌呼叫列車；潛行下車。"
+    - "§e/train list §7- §b查看路線與行駛中的列車"
+  admin:
+    - "§7告示牌：第 1 行 [礦車]、第 2 行節數、第 3 行來向（北南東西，空白＝直接出現）、第 4 行路線名稱（可空）"
+    - "§e/train bind §7- §b站在鐵軌上輸入，再右鍵告示牌指定停靠位置"
+    - "§e/train record start <名稱> [free] §7- §b沿路走一遍錄製路線（free＝不需鐵軌）"
+    - "§e/train record stop <秒> §7- §b在目前位置設站點"
+    - "§e/train record save|cancel §7- §b儲存或放棄"
+    - "§e/train run <路線> [節數] §7- §b立刻發車"
+    - "§e/train schedule <路線> <秒|off> [節數] §7- §b定時發車"
+    - "§e/train delete <路線> §7- §b刪除路線"
+    - "§e/train clear|reload §7- §b收回所有列車／重新讀取"
+cmd:
+  noPermission: "§c您沒有權限。"
+  playerOnly: "§c這個指令要在遊戲內使用。"
+  usage: "§c用法不正確，輸入 /train help 查看。"
+sign:
+  noPermission: "§c您沒有權限使用這個告示牌。"
+  made: "§a已建立礦車告示牌，${0} 節。"
+  bindNow: "§e請右鍵要指定的礦車告示牌。"
+  bound: "§a告示牌的停靠位置：${0} ${1} ${2}"
+result:
+  OK: "§a列車出發了。"
+  NO_RAIL: "§c附近沒有鐵軌。"
+  TOO_SHORT: "§c軌道不夠長，放不下這麼多節。"
+  FULL: "§c目前行駛中的列車太多，請稍後再試。"
+  NO_ROUTE: "§c沒有這條路線。"
+  NO_WORLD: "§c路線所在的世界或區塊無法使用。"
+route:
+  none: "§7還沒有任何路線。"
+  line: "§e${0} §7世界 ${1}，${2} 點，${3} 站，間隔 ${4} 秒，${5} 節"
+  deleted: "§a已刪除路線 ${0}。"
+running: "§7行駛中的列車：${0}"
+cleared: "§a已收回 ${0} 列。"
+reloaded: "§a已重新讀取。"
+record:
+  badName: "§c名稱限 24 個字內的文字、數字、_ 或 -。"
+  started: "§a開始錄製 ${0}：請沿著鐵軌走一遍，走回頭可修正。"
+  startedFree: "§a開始錄製 ${0}：請沿路走一遍（不需鐵軌）。"
+  notRecording: "§c您沒有在錄製。"
+  stopMarked: "§a第 ${0} 站，停留 ${1} 秒。"
+  tooShort: "§c路線太短。"
+  saved: "§a已儲存 ${0}：${1} 點，${2} 站。"
+  cancelled: "§7已放棄錄製。"
+schedule:
+  "on": "§a${0} 每 ${1} 秒發車，${2} 節。"
+  "off": "§a${0} 已停止定時發車。"

@@ -1,0 +1,60 @@
+package dev.toka.train;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.Test;
+
+public class TrackTest {
+    private final Map<Track.Pos, Integer> world = new HashMap<>();
+    private final Track.Rails rails = (x, y, z) -> world.getOrDefault(new Track.Pos(x, y, z), -1);
+
+    private Track.Pos rail(int x, int y, int z, int shape) {
+        var pos = new Track.Pos(x, y, z);
+        world.put(pos, shape);
+        return pos;
+    }
+
+    @Test public void followsStraightSlopeAndCurve() {
+        var a = rail(0, 0, 0, 1);
+        var b = rail(1, 0, 0, 2);          // rises to the east
+        var c = rail(2, 1, 0, 7);          // turns from west to south
+        var d = rail(2, 1, 1, 0);
+        assertEquals(List.of(a, b, c, d), Track.trace(rails, a, Track.Side.EAST, 20));
+        assertEquals(List.of(d, c, b, a), Track.trace(rails, d, Track.Side.NORTH, 20));
+        assertNull(Track.next(rails, c, d));
+        assertEquals(List.of(b, c, d), Track.way(rails, a, d, 8));
+    }
+
+    @Test public void railsThatDoNotFaceEachOtherDoNotConnect() {
+        var a = rail(0, 0, 0, 1);
+        rail(1, 0, 0, 0);
+        assertNull(Track.neighbour(rails, a, Track.Side.EAST));
+    }
+
+    @Test public void aRingIsNotTracedForever() {
+        var a = rail(0, 0, 0, 6);
+        rail(1, 0, 0, 7);
+        rail(1, 0, 1, 8);
+        rail(0, 0, 1, 9);
+        assertEquals(4, Track.trace(rails, a, Track.Side.EAST, 100).size());
+    }
+
+    @Test public void lineByDistance() {
+        var line = new Line(List.of(new Line.Point(0, 0, 0), new Line.Point(2, 0, 0), new Line.Point(2, 0, 2)));
+        assertEquals(4, line.length(), 1e-9);
+        assertEquals(1, line.at(3).z(), 1e-9);
+        assertEquals(90, line.yaw(3), 1e-9);
+        assertEquals(0, line.yaw(1), 1e-9);
+    }
+
+    @Test public void signText() {
+        assertEquals(Track.Side.NORTH, Signs.side("北"));
+        assertNull(Signs.side(""));
+        assertEquals(3, Signs.cars("3 節"));
+        assertEquals(1, Signs.cars(""));
+    }
+}

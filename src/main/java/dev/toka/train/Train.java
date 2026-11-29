@@ -1,0 +1,150 @@
+package dev.toka.train;
+
+import cn.nukkit.level.Level;
+
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+/** A row of cars driven along a line, the first car leading. */
+final class Train {
+    /** Blocks between the middles of two cars. */
+    static final double SPACING = 1.5;
+    private static final int END_TICKS = 100;
+
+    final Level level;
+    final String route;
+    private final Line line;
+    private final List<TrainCart> carts = new ArrayList<>();
+    /** Distance on the line where the head waits, and for how many ticks. */
+    private final TreeMap<Double, Integer> stops = new TreeMap<>();
+    /** Rails to check or to extend along; null for a line off the rails. */
+    private final Track.Rails rails;
+    private final List<Track.Pos> blocks;
+    private int extendLimit;
+    private double head;
+    private int waiting, ended, blocked, unseen;
+
+    Train(Level level, String route, Line line, List<Track.Pos> blocks, Track.Rails rails, int extendLimit) {
+        this.level = level;
+        this.route = route;
+        this.line = line;
+        this.blocks = blocks == null ? null : new ArrayList<>(blocks);
+        this.rails = rails;
+        this.extendLimit = extendLimit;
+    }
+
+    void stop(double distance, int ticks) {
+        stops.merge(distance, ticks, Integer::max);
+    }
+
+    void stops(Map<Double, Integer> all) {
+        all.forEach(this::stop);
+    }
+
+    /** Puts the cars on the line, the last one at its start. False when a car cannot be created. */
+    boolean spawn(int count) {
+        head = Math.min(line.length(), (count - 1) * SPACING);
+        for (int i = 0; i < count; i++) {
+            Line.Point point = line.at(head - i * SPACING);
+            var chunk = level.getChunk((int) Math.floor(point.x()) >> 4, (int) Math.floor(point.z()) >> 4, false);
+            if (chunk == null) return false;
+            var cart = new TrainCart(chunk, cn.nukkit.entity.Entity.getDefaultNBT(new cn.nukkit.math.Vector3(point.x(), point.y(), point.z())));
+            carts.add(cart);
+            cart.spawnToAll();
+        }
+        // The stop the head is already on is waited at first.
+        takeStop(-1, head);
+        place();
+        return true;
+    }
+
+    private void takeStop(double from, double to) {
+        for (Iterator<Map.Entry<Double, Integer>> it = stops.entrySet().iterator(); it.hasNext(); ) {
+            var stop = it.next();
+            if (stop.getKey() <= from || stop.getKey() > to) continue;
+            head = stop.getKey();
+            waiting = stop.getValue();
+            it.remove();
+            return;
+        }
+    }
+
+    /** False when the train is finished and has to be removed. */
+    boolean tick(double speed, List<Train> others) {
+        carts.removeIf(cart -> cart.closed);
+        if (carts.isEmpty()) return false;
+        if (waiting > 0) {
+            waiting--;
+            return true;
+        }
+        extend();
+        if (head >= line.length()) return ++ended < END_TICKS;
+        double target = Math.min(line.length(), head + speed);
+        Line.Point front = line.at(Math.min(line.length(), target + 1));
+        for (Train other : others)
+            if (other != this && other.level == level && other.occupies(front))
+                return ++blocked < 20 * 60;
+        blocked = 0;
+        if (rails != null && blocks != null) {
+            Track.Pos ahead = blocks.get(Math.min(blocks.size() - 1, line.indexAt(target) + 1));
+            // A rail that was taken away ends the run; an unloaded chunk does too, as nothing is there to look at.
+            if (rails.shape(ahead.x(), ahead.y(), ahead.z()) < 0) return false;
+        }
+        double before = head;
+        head = target;
+        takeStop(before, target);
+        place();
+        return true;
+    }
+
+    /** A train without a recorded route finds its rails a little ahead of itself, so switches count as they are then. */
+    private void extend() {
+        while (extendLimit > 0 && blocks != null && blocks.size() > 1 && line.length() - head < 4) {
+            Track.Pos next = Track.next(rails, blocks.get(blocks.size() - 2), blocks.get(blocks.size() - 1));
+            if (next == null) return;
+            blocks.add(next);
+            line.add(Trains.point(rails, next));
+            extendLimit--;
+        }
+    }
+
+    private boolean occupies(Line.Point point) {
+        for (TrainCart cart : carts) {
+            double dx = cart.x - point.x(), dy = cart.y - point.y(), dz = cart.z - point.z();
+            if (dx * dx + dy * dy + dz * dz < 1) return true;
+        }
+        return false;
+    }
+
+    private void place() {
+        for (int i = 0; i < carts.size(); i++) {
+            double distance = head - i * SPACING;
+            Line.Point point = line.at(distance);
+            carts.get(i).place(point.x(), point.y(), point.z(), line.yaw(distance));
+        }
+    }
+
+    boolean ridden() {
+        return carts.stream().anyMatch(cart -> !cart.getPassengers().isEmpty());
+    }
+
+    /** True once nobody was near for the given number of checks, one a second. */
+    boolean abandoned(double radius, int seconds) {
+        if (ridden() || carts.isEmpty()) {
+            unseen = 0;
+            return false;
+        }
+        TrainCart front = carts.get(0);
+        boolean near = level.getPlayers().values().stream().anyMatch(p -> p.distanceSquared(front) <= radius * radius);
+        unseen = near ? 0 : unseen + 1;
+        return unseen >= seconds;
+    }
+
+    void remove() {
+        carts.forEach(TrainCart::close);
+        carts.clear();
+    }
+}

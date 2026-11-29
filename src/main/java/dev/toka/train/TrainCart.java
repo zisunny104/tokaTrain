@@ -1,0 +1,53 @@
+package dev.toka.train;
+
+import cn.nukkit.Player;
+import cn.nukkit.entity.Entity;
+import cn.nukkit.entity.item.EntityMinecartEmpty;
+import cn.nukkit.event.entity.EntityDamageEvent;
+import cn.nukkit.level.format.FullChunk;
+import cn.nukkit.math.Vector3;
+import cn.nukkit.nbt.tag.CompoundTag;
+
+/**
+ * One car of a train. It has no physics of its own: the train places it every tick, so cars cannot drift apart, push
+ * each other or be pushed. It is never written to the world, so a stopped server leaves no carts behind.
+ */
+public class TrainCart extends EntityMinecartEmpty {
+    public TrainCart(FullChunk chunk, CompoundTag nbt) {
+        super(chunk, nbt);
+    }
+
+    void place(double nx, double ny, double nz, double heading) {
+        setPosition(new Vector3(nx, ny, nz));
+        setRotation(heading, 0);
+        updatePassengers();
+        updateMovement();
+    }
+
+    @Override
+    public boolean onUpdate(int currentTick) {
+        return !closed;
+    }
+
+    @Override
+    public boolean canSaveToStorage() {
+        return false;
+    }
+
+    @Override
+    public boolean attack(EntityDamageEvent source) {
+        return false;
+    }
+
+    @Override
+    public void applyEntityCollision(Entity entity) {
+    }
+
+    @Override
+    public void onPlayerInput(Player player, double strafe, double forward) {
+    }
+
+    @Override
+    public void dropItem() {
+    }
+}

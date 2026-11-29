@@ -1,0 +1,122 @@
+package dev.toka.train;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** How rail blocks connect. Pure: the world is only asked for the shape of a rail. */
+final class Track {
+    record Pos(int x, int y, int z) {
+        double distanceSquared(Pos other) {
+            double dx = x - other.x, dy = y - other.y, dz = z - other.z;
+            return dx * dx + dy * dy + dz * dz;
+        }
+    }
+
+    /** The shape (0-9, the vanilla rail orientation) of the rail at a position, or -1 where there is no rail or no loaded chunk. */
+    interface Rails {
+        int shape(int x, int y, int z);
+    }
+
+    enum Side {
+        NORTH(0, -1), SOUTH(0, 1), WEST(-1, 0), EAST(1, 0);
+
+        final int dx, dz;
+
+        Side(int dx, int dz) {
+            this.dx = dx;
+            this.dz = dz;
+        }
+
+        Side opposite() {
+            return switch (this) {
+                case NORTH -> SOUTH;
+                case SOUTH -> NORTH;
+                case WEST -> EAST;
+                case EAST -> WEST;
+            };
+        }
+    }
+
+    private static final Side[][] ENDS = {
+            {Side.NORTH, Side.SOUTH}, {Side.EAST, Side.WEST}, {Side.EAST, Side.WEST}, {Side.EAST, Side.WEST}, {Side.NORTH, Side.SOUTH},
+            {Side.NORTH, Side.SOUTH}, {Side.SOUTH, Side.EAST}, {Side.SOUTH, Side.WEST}, {Side.NORTH, Side.WEST}, {Side.NORTH, Side.EAST}};
+    private static final Side[] UPHILL = {null, null, Side.EAST, Side.WEST, Side.NORTH, Side.SOUTH, null, null, null, null};
+
+    private Track() {}
+
+    static boolean slope(int shape) {
+        return shape >= 2 && shape <= 5;
+    }
+
+    /** The rail joined to this one on a side, or null. */
+    static Pos neighbour(Rails rails, Pos at, Side side) {
+        int shape = rails.shape(at.x(), at.y(), at.z());
+        if (shape < 0 || (side != ENDS[shape][0] && side != ENDS[shape][1])) return null;
+        int x = at.x() + side.dx, z = at.z() + side.dz;
+        // Level or downhill from here; one up only from the high end of a slope.
+        int[] heights = UPHILL[shape] == side ? new int[]{at.y() + 1, at.y()} : new int[]{at.y(), at.y() - 1};
+        for (int y : heights) {
+            int next = rails.shape(x, y, z);
+            if (next < 0) continue;
+            Side back = side.opposite();
+            if (next >= ENDS.length || (back != ENDS[next][0] && back != ENDS[next][1])) continue;
+            if (y < at.y() && UPHILL[next] != back) continue;
+            return new Pos(x, y, z);
+        }
+        return null;
+    }
+
+    static List<Pos> neighbours(Rails rails, Pos at) {
+        List<Pos> found = new ArrayList<>(2);
+        for (Side side : Side.values()) {
+            Pos next = neighbour(rails, at, side);
+            if (next != null) found.add(next);
+        }
+        return found;
+    }
+
+    /** The rail after {@code current} for something coming from {@code previous}, or null at the end of the line. */
+    static Pos next(Rails rails, Pos previous, Pos current) {
+        for (Pos candidate : neighbours(rails, current)) if (!candidate.equals(previous)) return candidate;
+        return null;
+    }
+
+    /** The rails from a start going out of one side, the start included, at most {@code length} of them. */
+    static List<Pos> trace(Rails rails, Pos start, Side side, int length) {
+        List<Pos> path = new ArrayList<>(List.of(start));
+        Pos current = neighbour(rails, start, side);
+        Pos previous = start;
+        while (current != null && path.size() < length && !current.equals(start)) {
+            path.add(current);
+            Pos ahead = next(rails, previous, current);
+            previous = current;
+            current = ahead;
+        }
+        return path;
+    }
+
+    /** The shortest way along the rails, without the start and with the goal; empty when it is farther than {@code limit}. */
+    static List<Pos> way(Rails rails, Pos start, Pos goal, int limit) {
+        Map<Pos, Pos> from = new HashMap<>();
+        from.put(start, start);
+        var queue = new ArrayDeque<Pos>(List.of(start));
+        for (int depth = 0; depth < limit && !queue.isEmpty(); depth++) {
+            for (int n = queue.size(); n > 0; n--) {
+                Pos at = queue.poll();
+                for (Pos next : neighbours(rails, at)) {
+                    if (from.putIfAbsent(next, at) != null) continue;
+                    if (next.equals(goal)) {
+                        List<Pos> way = new ArrayList<>();
+                        for (Pos step = goal; !step.equals(start); step = from.get(step)) way.add(0, step);
+                        return way;
+                    }
+                    queue.add(next);
+                }
+            }
+        }
+        return List.of();
+    }
+}

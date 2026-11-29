@@ -1,0 +1,50 @@
+help:
+  user:
+    - "§e=== Trains ==="
+    - "§7Right click a §f[train] §7sign to call a train; sneak to leave."
+    - "§e/train list §7- §bRoutes and running trains"
+  admin:
+    - "§7Sign: line 1 [train], line 2 cars, line 3 comes from (north south east west, empty = appears), line 4 route (optional)"
+    - "§e/train bind §7- §bStand on a rail, then right click a sign to set where it stops"
+    - "§e/train record start <name> [free] §7- §bWalk the route to record it (free = no rails)"
+    - "§e/train record stop <seconds> §7- §bMark a station here"
+    - "§e/train record save|cancel §7- §bKeep or drop it"
+    - "§e/train run <route> [cars] §7- §bDepart now"
+    - "§e/train schedule <route> <seconds|off> [cars] §7- §bTimetable"
+    - "§e/train delete <route> §7- §bDelete a route"
+    - "§e/train clear|reload §7- §bRemove all trains / read again"
+cmd:
+  noPermission: "§cYou do not have permission."
+  playerOnly: "§cUse this command in the game."
+  usage: "§cWrong usage, see /train help."
+sign:
+  noPermission: "§cYou may not use this sign."
+  made: "§aTrain sign made, ${0} cars."
+  bindNow: "§eRight click the train sign to bind."
+  bound: "§aThe sign stops trains at ${0} ${1} ${2}"
+result:
+  OK: "§aThe train is on its way."
+  NO_RAIL: "§cThere is no rail nearby."
+  TOO_SHORT: "§cThe track is too short for that many cars."
+  FULL: "§cToo many trains are running, try later."
+  NO_ROUTE: "§cThere is no such route."
+  NO_WORLD: "§cThe world or chunk of the route is not available."
+route:
+  none: "§7No routes yet."
+  line: "§e${0} §7world ${1}, ${2} points, ${3} stations, every ${4} s, ${5} cars"
+  deleted: "§aRoute ${0} deleted."
+running: "§7Running trains: ${0}"
+cleared: "§aRemoved ${0} trains."
+reloaded: "§aRead again."
+record:
+  badName: "§cUse up to 24 letters, digits, _ or -."
+  started: "§aRecording ${0}: walk along the rails; walking back corrects it."
+  startedFree: "§aRecording ${0}: walk the way (no rails needed)."
+  notRecording: "§cYou are not recording."
+  stopMarked: "§aStation ${0}, waiting ${1} seconds."
+  tooShort: "§cThe route is too short."
+  saved: "§aSaved ${0}: ${1} points, ${2} stations."
+  cancelled: "§7Recording dropped."
+schedule:
+  "on": "§a${0} departs every ${1} seconds with ${2} cars."
+  "off": "§a${0} no longer departs by itself."

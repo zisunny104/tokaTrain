@@ -1,0 +1,17 @@
+language: zh-TW
+# 每刻前進的格數（20 刻為 1 秒；原版礦車最快約 0.4）。
+speed: 0.3
+# 一列最多幾節、全伺服器同時最多幾列。
+max-cars: 8
+max-trains: 16
+# 到站後等乘客上車的秒數。
+boarding-seconds: 15
+# 指定來向時，從幾格外開過來。
+arrive-distance: 24
+# 沒有路線的列車往前最多行駛幾格。
+max-length: 1000
+# 沒有乘客、這個距離內也沒有玩家超過幾秒，就收回列車。定時發車也只在這個距離內有玩家時進行。
+idle-radius: 96
+idle-seconds: 30
+# 告示牌尋找最近鐵軌的半徑。
+sign-search-radius: 4
