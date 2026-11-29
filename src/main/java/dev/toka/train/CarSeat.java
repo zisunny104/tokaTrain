@@ -24,7 +24,7 @@ public final class CarSeat extends CarModel implements EntityRideable {
     boolean driver;
     /** The forward or back the rider is pressing, -1 to 1. */
     double lever;
-    /** The step of the lever, from -2 (brake) over 0 (coasting) to 2 (power). */
+    /** The step of the lever, -2 braking, 0 coasting, 2 power. */
     int notch;
     /** Held until the lever is put back to coasting. */
     boolean emergency;
