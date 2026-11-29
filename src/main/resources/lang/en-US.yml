@@ -92,7 +92,7 @@ desk:
   seated: "§aDriving seat: sneak for the desk; get up from there."
 car:
   keepSeatedAdmin: "§eStay seated. (You are not driving; /train car stop stops it.)"
-  drive: "§aForward speeds up, back brakes, letting go holds; sneak for the desk to stop."
+  drive: "§aForward speeds up, back brakes, letting go coasts; sneak for the desk to stop."
   MOVING: "§cThe train is moving."
   NOT_SHELL: "§cOnly cars made by /train car show drive."
   NO_SEAT: "§cNot enough seats to depart."

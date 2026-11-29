@@ -12,6 +12,8 @@ import java.util.List;
  */
 final class Drive {
     private static final double ACCELERATION = 0.004;
+    /** What running without power or brake loses each tick: from 0.4 to a halt takes about 40 seconds. */
+    private static final double COASTING = 0.0005;
     /** How many rails ahead of the head are read. */
     private static final int AHEAD = 48, LIMIT = 20000;
 
@@ -115,7 +117,7 @@ final class Drive {
     /**
      * Moves on by one tick. True once it has come to rest, either at its stop or where the line gives no way on.
      *
-     * @param lever what the driver does: above 0 speeds up, below 0 brakes, 0 holds the speed
+     * @param lever what the driver does: above 0 speeds up, below 0 brakes, 0 coasts
      */
     boolean tick(double lever, double most) {
         extend();
@@ -132,7 +134,7 @@ final class Drive {
         double goal = target >= 0 ? target : limit;
         double braking = Math.sqrt(2 * ACCELERATION * Math.max(0, goal - position));
         double wanted = !manual || asked ? speed + ACCELERATION
-                : speed + (lever > 0.5 ? ACCELERATION : lever < -0.5 ? -2 * ACCELERATION : 0);
+                : speed + (lever > 0.5 ? ACCELERATION : lever < -0.5 ? -2 * ACCELERATION : -COASTING);
         // Never faster than it can still stop at the goal from, and not so slow near it that it never gets there.
         speed = Math.max(0, Math.min(Math.min(most, wanted), Math.max(0.02, braking)));
         position = Math.min(goal, position + speed);
