@@ -64,7 +64,8 @@ public class CarModel extends Entity implements CustomEntity {
 
     @Override
     public float getWidth() {
-        return 1;
+        // Next to nothing: the client draws a shadow as wide as this, in the middle of the saloon floor.
+        return 0.01f;
     }
 
     @Override

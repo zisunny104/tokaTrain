@@ -333,6 +333,7 @@ final class StandingCar implements Listener {
             if (original.side() != 0) clickDoor(original.side());
             else if (spot != 0 && inside(player)) sit(player, driverChair(), true);
             else if (CarLayout.bench(original) && inside(player)) sit(player, pos, false);
+            else if (middle(original) && inside(player)) sitNear(player, pos);
         }
     }
 
@@ -342,6 +343,33 @@ final class StandingCar implements Listener {
             if (place.origin().x() + cell.x() == pos.x() && place.origin().y() + cell.y() == pos.y()
                     && place.origin().z() + cell.z() == pos.z()) return cell;
         return null;
+    }
+
+    /** Whether a block is part of the floor of the way through, a bigger thing to aim at than a bench. */
+    private boolean middle(CarLayout.Cell cell) {
+        return cell.y() == 0 && (place.heading().dz != 0 ? cell.x() == 0 : cell.z() == 0);
+    }
+
+    private boolean free(Track.Pos bench) {
+        return seats.stream().noneMatch(seat -> !seat.closed && seat.getFloorX() == bench.x() && seat.getFloorZ() == bench.z());
+    }
+
+    /** Sits down on the free bench closest to that block of the floor; the driver's chair is not given away like this. */
+    private void sitNear(Player player, Track.Pos floor) {
+        Track.Pos best = null;
+        double distance = 3 * 3;
+        for (CarLayout.Cell cell : CarLayout.cells(place.heading(), place.cars())) {
+            if (!CarLayout.bench(cell)) continue;
+            var pos = new Track.Pos(place.origin().x() + cell.x(), place.origin().y() + cell.y(), place.origin().z() + cell.z());
+            double dx = pos.x() - floor.x(), dz = pos.z() - floor.z();
+            // Of the two sides, the one nearer to where the player stands.
+            double near = dx * dx + dz * dz + player.distanceSquared(new Vector3(pos.x() + 0.5, pos.y(), pos.z() + 0.5)) / 1000;
+            if (near < distance && cells.containsKey(pos) && free(pos) && driverSpot(pos) == 0) {
+                best = pos;
+                distance = near;
+            }
+        }
+        if (best != null) sit(player, best, false);
     }
 
     private boolean inside(Player player) {
@@ -416,8 +444,7 @@ final class StandingCar implements Listener {
     private void sit(Player player, Track.Pos bench, boolean driver) {
         if (!CarModel.registered()) return;
         seats.removeIf(seat -> seat.closed);
-        for (CarSeat seat : seats)
-            if (seat.getFloorX() == bench.x() && seat.getFloorZ() == bench.z()) return;
+        if (!free(bench)) return;
         // The aisle is the middle line of the car, beside the bench.
         boolean alongZ = place.heading().dz != 0;
         var aisle = new Vector3((alongZ ? place.origin().x() : bench.x()) + 0.5, bench.y(),

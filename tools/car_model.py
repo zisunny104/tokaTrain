@@ -12,7 +12,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 PACK = Path(__file__).resolve().parent.parent / 'src/main/resources/assets/resource_pack'
-VERSION = [0, 11, 0]
+VERSION = [0, 12, 0]
 
 COLOURS = {
     'body': (214, 218, 222), 'stripe': (36, 84, 160), 'roof': (66, 70, 78), 'door': (224, 122, 40),
@@ -227,6 +227,11 @@ def pack():
         'name': 'tokaTrain', 'description': 'tokaTrain 車廂', 'uuid': '6f1d1a52-9a43-4f4e-9d0b-3c8a2b7e5c10',
         'version': VERSION, 'min_engine_version': [1, 20, 0]}, 'modules': [
         {'type': 'resources', 'uuid': 'b4c3a7d9-1e25-4a8f-8b66-0f5d9c2e7a41', 'version': VERSION}]})
+    # what the client says to somebody sitting, in place of the bare key
+    languages = {'en_US': ('Sneak to get up', 'Train car'), 'zh_TW': ('潛行起身', '車廂'), 'zh_CN': ('潜行起身', '车厢')}
+    write('texts/languages.json', list(languages))
+    for code, (leave, name) in languages.items():
+        (PACK / f'texts/{code}.lang').write_text(f'action.hint.exit.toka:car={leave}\nentity.toka:car.name={name}\n', encoding='utf-8')
     write('entity/toka_car.entity.json', {'format_version': '1.10.0', 'minecraft:client_entity': {'description': {
         'identifier': 'toka:car', 'materials': {'default': 'entity_emissive_alpha', 'glass': 'entity_alphablend'},
         'textures': {'default': 'textures/entity/toka_car'},
