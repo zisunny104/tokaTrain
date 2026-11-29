@@ -16,6 +16,16 @@
 - **整列一體**：管理員打任一節車廂，整列收回；車上有人時打不掉（用 `/train clear`），一般玩家一律打不掉。乘客的移動輸入不影響列車。
 - **自動收回**：閒置無人、抵達終點、鐵軌被拆、前方區塊未載入或長時間受阻時收回列車。
 
+## 試做車廂
+
+停站用的實體方塊車廂，目前一次只能放一節，還不會行駛。車身 11 格加兩端各 1 格連接，寬 3；地板在鐵軌上一格，含車頂向上三格。側面兩個門各寬兩格。
+
+1. 站在直線鐵軌的起點，面向車身要延伸的方向，前方要有 13 格直線鐵軌且上方淨空。
+2. `/train car place` 放置；`/train car open left|right|both`、`/train car close` 開關門（左右以面向為準）。
+3. `/train car remove` 收掉。位置記在 `car.yml`，重啟後仍可收掉。
+
+車廂方塊不能破壞或開關。
+
 ## 指令
 
 | 指令 | 說明 | 權限 |
@@ -25,6 +35,7 @@
 | `/train record start\|stop\|save\|cancel` | 錄製路線 | `tokatrain.admin` |
 | `/train run <路線> [節數]` | 立刻發車 | `tokatrain.admin` |
 | `/train schedule <路線> <秒\|off> [節數]` | 定時發車 | `tokatrain.admin` |
+| `/train car …` | 試做車廂 | `tokatrain.admin` |
 | `/train delete`、`/train clear`、`/train reload` | 管理 | `tokatrain.admin` |
 
 建立呼叫告示牌需要 `tokaSigns.type.51`，遊戲內教學在 `/sign guide`。

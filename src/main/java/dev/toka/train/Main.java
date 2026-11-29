@@ -15,6 +15,7 @@ public final class Main extends PluginBase {
     private Trains trains;
     private Signs signs;
     private Recorder recorder;
+    private StandingCar car;
 
     @Override
     public void onEnable() {
@@ -24,6 +25,8 @@ public final class Main extends PluginBase {
         trains = new Trains(this);
         signs = new Signs(this);
         recorder = new Recorder(this);
+        car = new StandingCar(this, new File(getDataFolder(), "car.yml"));
+        getServer().getPluginManager().registerEvents(car, this);
         getServer().getPluginManager().registerEvents(signs, this);
         if (!signs.register()) getLogger().warning(messages.text("sign.noService"));
         getServer().getPluginManager().registerEvents(new Fares(this), this);
@@ -86,6 +89,7 @@ public final class Main extends PluginBase {
                 case "schedule" -> schedule(sender, args);
                 case "delete" -> tell(sender, routes.remove(args[1]) ? "route.deleted" : "result.NO_ROUTE", args[1]);
                 case "bind" -> bind(sender);
+                case "car" -> car(sender, args);
                 case "clear" -> tell(sender, "cleared", trains.clear());
                 case "reload" -> {
                     reloadConfig();
@@ -100,6 +104,35 @@ public final class Main extends PluginBase {
             tell(sender, "cmd.usage");
         }
         return true;
+    }
+
+    /** /train car place|remove|open left|right|both|close: the standing car being tried out. */
+    private void car(CommandSender sender, String[] args) {
+        StandingCar.Result result;
+        switch (args[1].toLowerCase(Locale.ROOT)) {
+            case "place" -> {
+                if (!(sender instanceof Player player)) {
+                    tell(sender, "cmd.playerOnly");
+                    return;
+                }
+                result = car.place(player);
+            }
+            case "remove" -> result = car.remove();
+            case "close" -> result = car.doors(0, false);
+            case "open" -> {
+                String side = args[2].toLowerCase(Locale.ROOT);
+                if (!java.util.List.of("left", "right", "both").contains(side)) {
+                    tell(sender, "cmd.usage");
+                    return;
+                }
+                result = car.doors(side.equals("left") ? -1 : side.equals("right") ? 1 : 0, true);
+            }
+            default -> {
+                tell(sender, "cmd.usage");
+                return;
+            }
+        }
+        tell(sender, "car." + result.name());
     }
 
     private void bind(CommandSender sender) {

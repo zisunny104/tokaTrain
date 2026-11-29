@@ -228,7 +228,7 @@ final class Signs implements Listener {
         return best;
     }
 
-    private static Track.Side facing(double degrees) {
+    static Track.Side facing(double degrees) {
         double yaw = (degrees % 360 + 360) % 360;
         if (yaw >= 45 && yaw < 135) return Track.Side.WEST;
         if (yaw >= 135 && yaw < 225) return Track.Side.NORTH;

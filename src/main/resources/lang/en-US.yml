@@ -12,6 +12,7 @@ help:
     - "§e/train run <route> [cars] §7- §bDepart now"
     - "§e/train schedule <route> <seconds|off> [cars] §7- §bTimetable"
     - "§e/train delete <route> §7- §bDelete a route"
+    - "§e/train car place|open left|right|both|close|remove §7- §bTrial car (stand on straight rail, face along it)"
     - "§e/train clear|reload §7- §bRemove all trains / read again"
 cmd:
   noPermission: "§cYou do not have permission."
@@ -65,3 +66,10 @@ face:
   SOUTH: "S"
   WEST: "W"
   EAST: "E"
+car:
+  OK: "§aDone."
+  EXISTS: "§cA car is already there, /train car remove first."
+  NONE: "§cThere is no car."
+  NO_STRAIGHT: "§cNeeds 13 blocks of straight rail ahead of your feet."
+  NOT_FREE: "§cClear a space 3 wide and 4 high above the rail."
+  NOT_LOADED: "§cThe chunks of the car are not loaded."

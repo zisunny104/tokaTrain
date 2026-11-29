@@ -12,6 +12,7 @@ help:
     - "§e/train run <路線> [節數] §7- §b立刻發車"
     - "§e/train schedule <路線> <秒|off> [節數] §7- §b定時發車"
     - "§e/train delete <路線> §7- §b刪除路線"
+    - "§e/train car place|open left|right|both|close|remove §7- §b試做車廂（站在直線鐵軌上，面向車身方向）"
     - "§e/train clear|reload §7- §b收回所有列車／重新讀取"
 cmd:
   noPermission: "§c您沒有權限。"
@@ -65,3 +66,10 @@ face:
   SOUTH: "S（南）"
   WEST: "W（西）"
   EAST: "E（東）"
+car:
+  OK: "§a完成。"
+  EXISTS: "§c已經有一節車了，先 /train car remove。"
+  NONE: "§c目前沒有車廂。"
+  NO_STRAIGHT: "§c從腳下往前要有 13 格直線鐵軌。"
+  NOT_FREE: "§c車廂範圍內有方塊，請清空鐵軌上方寬 3、高 4 的空間。"
+  NOT_LOADED: "§c車廂所在區塊未載入。"

@@ -1,0 +1,159 @@
+package dev.toka.train;
+
+import cn.nukkit.Player;
+import cn.nukkit.block.Block;
+import cn.nukkit.event.EventHandler;
+import cn.nukkit.event.EventPriority;
+import cn.nukkit.event.Listener;
+import cn.nukkit.event.block.BlockBreakEvent;
+import cn.nukkit.event.block.BlockPlaceEvent;
+import cn.nukkit.event.entity.EntityExplodeEvent;
+import cn.nukkit.event.player.PlayerInteractEvent;
+import cn.nukkit.level.Level;
+import cn.nukkit.math.Vector3;
+import cn.nukkit.utils.Config;
+
+import java.io.File;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * A car standing as real blocks, one at a time while it is being tried out. It is only built into free space, so taking
+ * it away is setting its own blocks back to air; where it stands is written down before the first block is set.
+ */
+final class StandingCar implements Listener {
+    enum Result { OK, EXISTS, NONE, NO_STRAIGHT, NOT_FREE, NOT_LOADED }
+
+    private record Place(String world, Track.Pos origin, Track.Side heading) {}
+
+    private final Main plugin;
+    private final File file;
+    private Place place;
+    /** The blocks of the standing car by position. */
+    private final Map<Track.Pos, CarLayout.Cell> cells = new HashMap<>();
+
+    StandingCar(Main plugin, File file) {
+        this.plugin = plugin;
+        this.file = file;
+        if (!file.exists()) return;
+        Config config = new Config(file, Config.YAML);
+        if (config.exists("world"))
+            remember(new Place(config.getString("world"), new Track.Pos(config.getInt("x"), config.getInt("y"), config.getInt("z")), Track.Side.valueOf(config.getString("heading"))));
+    }
+
+    private void remember(Place next) {
+        place = next;
+        cells.clear();
+        if (next == null) return;
+        for (CarLayout.Cell cell : CarLayout.cells(next.heading()))
+            cells.put(new Track.Pos(next.origin().x() + cell.x(), next.origin().y() + cell.y(), next.origin().z() + cell.z()), cell);
+    }
+
+    private void write() {
+        Config config = new Config(file, Config.YAML);
+        var all = new java.util.LinkedHashMap<String, Object>();
+        if (place != null) {
+            all.put("world", place.world());
+            all.put("x", place.origin().x());
+            all.put("y", place.origin().y());
+            all.put("z", place.origin().z());
+            all.put("heading", place.heading().name());
+        }
+        config.setAll(all);
+        config.save();
+    }
+
+    private static boolean loaded(Level level, Iterable<Track.Pos> positions) {
+        for (Track.Pos pos : positions) if (level.getChunkIfLoaded(pos.x() >> 4, pos.z() >> 4) == null) return false;
+        return true;
+    }
+
+    private static Vector3 at(Track.Pos pos) {
+        return new Vector3(pos.x(), pos.y(), pos.z());
+    }
+
+    /** Builds the car on the straight track starting at the player's feet and running the way the player looks. */
+    Result place(Player player) {
+        if (place != null) return Result.EXISTS;
+        Level level = player.getLevel();
+        Track.Side heading = Signs.facing(player.getYaw());
+        var origin = new Track.Pos(player.getFloorX(), player.getFloorY(), player.getFloorZ());
+        var rails = Trains.rails(level);
+        int straight = heading.dz != 0 ? 0 : 1;
+        for (int along = 0; along < CarLayout.LENGTH; along++) {
+            int shape = rails.shape(origin.x() + heading.dx * along, origin.y(), origin.z() + heading.dz * along);
+            if (shape != straight) return Result.NO_STRAIGHT;
+        }
+        remember(new Place(level.getFolderName(), origin, heading));
+        Result blocked = !loaded(level, cells.keySet()) ? Result.NOT_LOADED
+                : cells.keySet().stream().anyMatch(pos -> level.getBlockIdAt(pos.x(), pos.y(), pos.z()) != Block.AIR) ? Result.NOT_FREE : null;
+        if (blocked != null) {
+            remember(null);
+            return blocked;
+        }
+        write();
+        cells.forEach((pos, cell) -> {
+            if (cell.id() != 0) level.setBlock(at(pos), Block.get(cell.id(), cell.data()), true, false);
+        });
+        return Result.OK;
+    }
+
+    private Level level() {
+        return place == null ? null : plugin.getServer().getLevelByName(place.world());
+    }
+
+    /** Opens or closes the doors of one side (-1 left, 1 right, 0 both) as seen in the direction of the car. */
+    Result doors(int side, boolean open) {
+        Level level = level();
+        if (level == null) return Result.NONE;
+        if (!loaded(level, cells.keySet())) return Result.NOT_LOADED;
+        cells.forEach((pos, cell) -> {
+            if (cell.side() == 0 || side != 0 && cell.side() != side) return;
+            int now = level.getBlockIdAt(pos.x(), pos.y(), pos.z());
+            if (open && now == cell.id()) level.setBlock(at(pos), Block.get(Block.AIR), true, false);
+            if (!open && now == Block.AIR) level.setBlock(at(pos), Block.get(cell.id(), cell.data()), true, false);
+        });
+        return Result.OK;
+    }
+
+    /** Takes the car away; a block somebody changed in the meantime is left as it is. */
+    Result remove() {
+        Level level = level();
+        if (level == null) return Result.NONE;
+        for (Track.Pos pos : cells.keySet())
+            if (!level.loadChunk(pos.x() >> 4, pos.z() >> 4, false)) return Result.NOT_LOADED;
+        cells.forEach((pos, cell) -> {
+            if (cell.id() != 0 && level.getBlockIdAt(pos.x(), pos.y(), pos.z()) == cell.id())
+                level.setBlock(at(pos), Block.get(Block.AIR), true, false);
+        });
+        remember(null);
+        write();
+        return Result.OK;
+    }
+
+    private boolean part(Block block) {
+        return place != null && block.getLevel() != null && block.getLevel().getFolderName().equals(place.world())
+                && cells.containsKey(new Track.Pos(block.getFloorX(), block.getFloorY(), block.getFloorZ()));
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBreak(BlockBreakEvent event) {
+        if (part(event.getBlock())) event.setCancelled();
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPlace(BlockPlaceEvent event) {
+        if (part(event.getBlock())) event.setCancelled();
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onTouch(PlayerInteractEvent event) {
+        // The doors and windows are trapdoors: a click must not swing them.
+        if (event.getAction() == PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK && part(event.getBlock())) event.setCancelled();
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onExplode(EntityExplodeEvent event) {
+        event.getBlockList().removeIf(this::part);
+    }
+}
