@@ -94,7 +94,7 @@ public final class Main extends PluginBase {
                 case "run" -> tell(sender, "result." + trains.run(args[1], args.length > 2 ? Integer.parseInt(args[2]) : 1).name());
                 case "record" -> record(sender, args);
                 case "schedule" -> schedule(sender, args);
-                case "delete" -> tell(sender, routes.remove(args[1]) ? "route.deleted" : "result.NO_ROUTE", args[1]);
+                case "delete", "remove" -> tell(sender, routes.remove(args[1]) ? "route.deleted" : "result.NO_ROUTE", args[1]);
                 case "bind" -> bind(sender);
                 case "car" -> car(sender, args);
                 case "clear" -> tell(sender, "cleared", trains.clear());
@@ -129,7 +129,7 @@ public final class Main extends PluginBase {
                 }
                 result = car.place(player, cars, args[1].equalsIgnoreCase("show"));
             }
-            case "remove" -> result = car.remove();
+            case "remove", "delete" -> result = car.remove();
             case "close" -> result = car.doors(0, false);
             case "open" -> {
                 String side = args[2].toLowerCase(Locale.ROOT);

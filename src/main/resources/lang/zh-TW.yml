@@ -11,8 +11,8 @@ help:
     - "§e/train record save|cancel §7- §b儲存或放棄"
     - "§e/train run <路線> [節數] §7- §b立刻發車"
     - "§e/train schedule <路線> <秒|off> [節數] §7- §b定時發車"
-    - "§e/train delete <路線> §7- §b刪除路線"
-    - "§e/train car place [n]|open left|right|both|close|remove §7- §b試做車廂（面向車身方向；place 後可加節數）"
+    - "§e/train delete|remove <路線> §7- §b刪除路線"
+    - "§e/train car place [n]|open left|right|both|close|remove|delete §7- §b試做車廂（面向車身方向；place 後可加節數）"
     - "§e/train car show [節數] §7- §b實體外觀的車廂（可走進去，開關門與收掉同上）"
     - "§e/train clear|reload §7- §b收回所有列車／重新讀取"
 cmd:

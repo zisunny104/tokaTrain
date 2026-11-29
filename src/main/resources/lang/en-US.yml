@@ -11,8 +11,8 @@ help:
     - "§e/train record save|cancel §7- §bKeep or drop it"
     - "§e/train run <route> [cars] §7- §bDepart now"
     - "§e/train schedule <route> <seconds|off> [cars] §7- §bTimetable"
-    - "§e/train delete <route> §7- §bDelete a route"
-    - "§e/train car place [n]|open left|right|both|close|remove §7- §bTrial cars (face along the rail; place [cars])"
+    - "§e/train delete|remove <route> §7- §bDelete a route"
+    - "§e/train car place [n]|open left|right|both|close|remove|delete §7- §bTrial cars (face along the rail; place [cars])"
     - "§e/train car show [n] §7- §bCars drawn as entities (walkable; doors and remove as above)"
     - "§e/train clear|reload §7- §bRemove all trains / read again"
 cmd:

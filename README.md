@@ -23,7 +23,7 @@
 1. 站在車站（連續的充能鐵軌）任一格，面向車頭或車尾方向，車廂會置中停放；車站比列車短（每節 13 格）也能放，超出的部分在站外。不在充能鐵軌上，或 `powered-rails` 為 false 時，從腳下往前放。
 2. 鐵軌要直且平，上方淨空。地板會暫時取代中間的鐵軌，收車時放回；兩側原本就有的方塊保留。車廂停著時，礦車列車無法通過。
 3. `/train car place [節數]` 放置；`/train car open left|right|both`、`/train car close` 開關門（左右以放置時面向為準）。
-4. `/train car remove` 收掉。位置記在 `car.yml`，重啟後仍可收掉。
+4. `/train car remove`（或 `delete`）收掉。位置記在 `car.yml`，重啟後仍可收掉。
 
 車廂方塊不能破壞或開關。
 
@@ -43,7 +43,7 @@
 | `/train run <路線> [節數]` | 立刻發車 | `tokatrain.admin` |
 | `/train schedule <路線> <秒\|off> [節數]` | 定時發車 | `tokatrain.admin` |
 | `/train car …` | 試做車廂 | `tokatrain.admin` |
-| `/train delete`、`/train clear`、`/train reload` | 管理 | `tokatrain.admin` |
+| `/train delete`（或 `remove`）、`/train clear`、`/train reload` | 管理 | `tokatrain.admin` |
 
 建立呼叫告示牌需要 `tokaSigns.type.51`，遊戲內教學在 `/sign guide`。
 
