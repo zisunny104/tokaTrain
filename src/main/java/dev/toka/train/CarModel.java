@@ -20,6 +20,7 @@ public class CarModel extends Entity implements CustomEntity {
     static final int FRONT = 4, BACK = 5;
     /** Added to a door state: the car with the driver's place, its front toward the head of the set. */
     static final int HEAD = 6;
+    static final int PANTOGRAPH = 10;
     private static EntityDefinition definition;
 
     public CarModel(FullChunk chunk, CompoundTag nbt) {

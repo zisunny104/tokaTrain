@@ -269,6 +269,9 @@ final class StandingCar implements Listener {
             // The head car looks toward the head, which swaps which of its sides the door bits mean.
             if (i == 0) skin(level, position, yaw(heading.opposite()), CarModel.HEAD + ((open & 1) << 1 | (open & 2) >> 1));
             else skin(level, position, yaw(heading), open);
+            // Every other car draws current, and a car on its own as well.
+            if (plugin.getConfig().getBoolean("pantograph", true) && (place.cars() == 1 || i % 2 == 1))
+                skin(level, position, yaw(heading), CarModel.PANTOGRAPH);
             if (i == 0) skin(level, position, yaw(heading.opposite()), CarModel.FRONT);
             if (i == place.cars() - 1) skin(level, position, yaw(heading), CarModel.BACK);
         }

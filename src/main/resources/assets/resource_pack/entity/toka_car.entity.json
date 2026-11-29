@@ -20,7 +20,8 @@
     "head": "geometry.toka_car_head",
     "head_left": "geometry.toka_car_head_left",
     "head_right": "geometry.toka_car_head_right",
-    "head_both": "geometry.toka_car_head_both"
+    "head_both": "geometry.toka_car_head_both",
+    "pantograph": "geometry.toka_car_pantograph"
    },
    "render_controllers": [
     "controller.render.toka_car"

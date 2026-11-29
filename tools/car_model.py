@@ -12,7 +12,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 PACK = Path(__file__).resolve().parent.parent / 'src/main/resources/assets/resource_pack'
-VERSION = [0, 10, 0]
+VERSION = [0, 11, 0]
 
 COLOURS = {
     'body': (214, 218, 222), 'stripe': (36, 84, 160), 'roof': (66, 70, 78), 'door': (224, 122, 40),
@@ -126,6 +126,11 @@ def car(open_right=False, open_left=False, head=False):
     box('roof', -20, 20, 44, 47, -94, 94)
     box('roof', -13, 13, 47, 49, -64, 64)
     both('light', 9, 12, 39, 40, -86, 86)
+    # an air conditioner toward each end of the roof, with its grilles on top
+    for z0 in (-46, 14):
+        box('body', -15, 15, 49, 53, z0, z0 + 32)
+        for grille in (z0 + 4, z0 + 18):
+            box('frame', -11, 11, 53, 53.6, grille, grille + 10)
     for end in (-1, 1):
         # the shell goes half a block past the saloon, leaving a small landing before the gangway
         near, far = sorted((end * 88, end * 96))
@@ -153,6 +158,24 @@ def car(open_right=False, open_left=False, head=False):
         both('frame', 9, 13, -4, 36, near, far)
         box('frame', -9, 9, 33, 36, near, far)
     indicators(open_right, open_left)
+
+
+def pantograph():
+    """A single folded-diamond current collector near one end of the roof, built in steps rather than turned boxes."""
+    cubes.clear()
+    middle = 66
+    box('frame', -10, 10, 49, 51, middle - 12, middle + 12)
+    both('inside', 7, 9, 51, 53, middle - 9, middle - 6)
+    both('inside', 7, 9, 51, 53, middle + 6, middle + 9)
+    box('frame', -9, 9, 53, 54, middle - 10, middle + 10)
+    steps = 10
+    for i in range(steps):
+        # lower arm out to the knee, upper arm back over the middle
+        for y, z in ((54 + i * 1.2, middle - 6 + i * 1.6), (66 + i * 1.2, middle + 10 - i * 1.6)):
+            box('wheel', -1, 1, y, y + 2, z - 1, z + 1)
+    box('wheel', -14, 14, 78, 79.5, middle - 7, middle - 5)
+    box('wheel', -14, 14, 78, 79.5, middle - 3, middle - 1)
+    both('wheel', 14, 17, 76.5, 78, middle - 7, middle - 1)
 
 
 def indicators(open_right, open_left):
@@ -184,7 +207,8 @@ GEOMETRIES = {'closed': lambda: car(), 'left': lambda: car(open_left=True), 'rig
               'both': lambda: car(True, True), 'cover': cover,
               'tail': lambda: cover('tail'),
               'head': lambda: car(head=True), 'head_left': lambda: car(open_left=True, head=True),
-              'head_right': lambda: car(open_right=True, head=True), 'head_both': lambda: car(True, True, head=True)}
+              'head_right': lambda: car(open_right=True, head=True), 'head_both': lambda: car(True, True, head=True),
+              'pantograph': pantograph}
 
 
 def uv(colour):
