@@ -24,7 +24,7 @@ seat-height: 1.5
 pantograph: true
 # 展示車廂行駛時每刻前進的格數。
 car-speed: 0.3
-# 車上的人畫面頂部是否常駐顯示列車狀態。
+# 車上的人是否在頂部顯示（tokaDisplay）常駐一行列車狀態；沒有 tokaDisplay 時不顯示。
 status-bar: true
 # 展示車廂是否把充能鐵軌當車站（放置時置中、行駛到下一站自動停）。false：從腳下放置，行駛由駕駛停車或到軌道盡頭。
 car-stations: false

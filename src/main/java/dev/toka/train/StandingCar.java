@@ -50,8 +50,9 @@ final class StandingCar implements Listener {
     /** The run of a set that has driven off; its blocks are not there while this is set. */
     private Drive drive;
     private cn.nukkit.scheduler.TaskHandler running;
-    /** The bar showing the state of the train, for whoever is aboard. */
-    private final Map<Player, Long> bars = new HashMap<>();
+    /** Who has the state of the train at the top of the screen. */
+    private final java.util.Set<Player> shown = new java.util.HashSet<>();
+    private final TopBar topBar;
     private final java.util.List<CarSeat> seats = new java.util.ArrayList<>();
     /** Counts the door changes, so that doors somebody else has moved since are not shut by an earlier click. */
     private int doorChange;
@@ -67,6 +68,7 @@ final class StandingCar implements Listener {
     StandingCar(Main plugin, File file) {
         this.plugin = plugin;
         this.file = file;
+        this.topBar = new TopBar(plugin);
         if (!file.exists()) return;
         Config config = new Config(file, Config.YAML);
         if (!config.exists("world")) return;
@@ -262,7 +264,7 @@ final class StandingCar implements Listener {
         });
     }
 
-    /** Keeps a bar at the top of the screen of everybody aboard, saying what the train is doing. */
+    /** Keeps a line at the top of the screen of everybody aboard, saying what the train is doing. */
     private void status() {
         Level level = level();
         var aboard = new java.util.HashSet<Player>();
@@ -270,28 +272,26 @@ final class StandingCar implements Listener {
             for (Player player : level.getPlayers().values())
                 if (player.riding instanceof CarSeat seat && !seat.closed || drive == null && inside(player)) aboard.add(player);
         }
-        bars.entrySet().removeIf(entry -> {
-            if (aboard.contains(entry.getKey())) return false;
-            if (entry.getKey().isOnline()) entry.getKey().removeBossBar(entry.getValue());
+        shown.removeIf(player -> {
+            if (aboard.contains(player)) return false;
+            if (player.isOnline()) topBar.remove(player);
             return true;
         });
         if (aboard.isEmpty()) return;
         String text = plugin.text(drive == null ? open == 0 ? "status.closed" : "status.open"
                 : running == null ? "status.halted" : drive.stopping() ? "status.stopping" : "status.driving");
         for (Player player : aboard) {
-            Long id = bars.get(player);
-            var bar = id == null ? null : player.getDummyBossBar(id);
-            if (bar == null) bars.put(player, player.createBossBar(new cn.nukkit.utils.DummyBossBar.Builder(player).text(text).length(100).build()));
-            else if (!text.equals(bar.getText())) bar.setText(text);
+            topBar.show(player, text);
+            shown.add(player);
         }
     }
 
     /** For when the plugin goes: nothing keeps moving and nobody stays held. */
     void shutdown() {
-        bars.forEach((player, id) -> {
-            if (player.isOnline()) player.removeBossBar(id);
+        shown.forEach(player -> {
+            if (player.isOnline()) topBar.remove(player);
         });
-        bars.clear();
+        shown.clear();
         halt();
         hide();
         seats.forEach(seat -> {
