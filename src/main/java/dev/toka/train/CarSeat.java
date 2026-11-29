@@ -15,8 +15,10 @@ public final class CarSeat extends CarModel implements EntityRideable {
     private final StandingCar car;
     /** Where somebody getting up is put. */
     Vector3 aisle;
-    /** Set while the car drives: getting up is not possible then. */
-    boolean locked;
+    /** Between somebody pressing to get up and the answer to it, a tick later. */
+    private boolean leaving;
+    /** The tick somebody held to the seat was last answered, so that a held key does not repeat it. */
+    int answered = -1000;
     private final float height;
     /** Whether this is the chair of the driver. */
     boolean driver;
@@ -51,7 +53,8 @@ public final class CarSeat extends CarModel implements EntityRideable {
 
     @Override
     public boolean onUpdate(int currentTick) {
-        if (!closed && !locked && passengers.isEmpty()) close();
+        // Also the end of a seat whose rider left the server.
+        if (!closed && !leaving && passengers.isEmpty()) close();
         return !closed;
     }
 
@@ -59,20 +62,32 @@ public final class CarSeat extends CarModel implements EntityRideable {
     public boolean dismountEntity(Entity entity, boolean sendLinks) {
         boolean left = super.dismountEntity(entity, sendLinks);
         if (!left || !plugin.isEnabled()) return left;
+        leaving = true;
         plugin.getServer().getScheduler().scheduleDelayedTask(plugin, () -> {
-            // Not refusing in the first place keeps leaving the server and being sent elsewhere working; somebody who
-            // is still right there only meant to get up. The driver gets up from the desk instead.
-            if ((locked || driver) && !closed && entity instanceof Player player && player.isOnline() && player.isAlive()
-                    && player.riding == null && player.level == level && player.distanceSquared(this) < 25) {
-                mountEntity(player);
-                car.keptSeated(this, player);
-                return;
+            leaving = false;
+            if (closed || !passengers.isEmpty()) return;
+            // Only somebody still right here meant to get up; leaving the server or being sent elsewhere just ends it.
+            if (entity instanceof Player player && player.isOnline() && player.isAlive() && player.riding == null
+                    && player.level == level && player.distanceSquared(this) < 25) {
+                // Whether one may get up is asked of the car, so it cannot disagree with what the car is doing.
+                // The driver gets up from the desk instead.
+                if (car.held() || driver) {
+                    mountEntity(player);
+                    car.keptSeated(this, player);
+                    return;
+                }
+                // The way out is known only while the car stands as blocks.
+                if (car.resting()) player.teleport(aisle);
             }
-            // Not when getting up was part of going somewhere else.
-            if (entity instanceof Player player && player.isOnline() && player.riding == null && player.level == level
-                    && player.distanceSquared(this) < 9) player.teleport(aisle);
-            if (!closed) close();
+            close();
         }, 1);
         return true;
+    }
+
+    /** Closing does not get anybody up by itself; a rider left on a seat that is gone could not sit again. */
+    @Override
+    public void close() {
+        for (Entity passenger : java.util.List.copyOf(passengers)) super.dismountEntity(passenger, true);
+        super.close();
     }
 }

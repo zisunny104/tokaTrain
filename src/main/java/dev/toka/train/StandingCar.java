@@ -58,11 +58,24 @@ final class StandingCar implements Listener {
     /** Counts the door changes, so that doors somebody else has moved since are not shut by an earlier click. */
     private int doorChange;
     private final Map<String, Integer> clicked = new HashMap<>();
+    /** Whether the set is on its way, which is when nobody gets up. */
+    boolean held() {
+        return drive != null && running != null;
+    }
+
+    /** Whether it stands as blocks. */
+    boolean resting() {
+        return place != null && drive == null;
+    }
+
     /** Whether the driver's keys have reached the server since setting off, for the log. */
     private boolean keysSeen;
-    private static final String[] DESK = {"left", "right", "both", "close", "depart", "leave", "turn"}, RUNNING = {"faster", "slower", "stop", "keep"};
+    private static final String[] DESK = {"left", "right", "both", "close", "depart", "leave", "turn"}, RUNNING = {"faster", "slower", "stop", "keep"},
+            HALTED = {"depart", "leave"};
     /** Who each desk form that is open belongs to. */
-    private final Map<Integer, String> desks = new HashMap<>();
+    private final Map<Integer, Desk> desks = new HashMap<>();
+
+    private record Desk(String player, String[] buttons) {}
     /** The blocks of the standing car by position. */
     private final Map<Track.Pos, CarLayout.Cell> cells = new HashMap<>();
     /** The rails the floor stands in for, to be put back. */
@@ -252,7 +265,6 @@ final class StandingCar implements Listener {
         write();
         hide();
         seats.forEach(seat -> {
-            seat.locked = false;
             if (!seat.closed) seat.close();
         });
         seats.clear();
@@ -307,7 +319,6 @@ final class StandingCar implements Listener {
         halt();
         hide();
         seats.forEach(seat -> {
-            seat.locked = false;
             if (!seat.closed) seat.close();
         });
         seats.clear();
@@ -473,9 +484,15 @@ final class StandingCar implements Listener {
     }
 
     private void desk(Player player) {
-        var window = new FormWindowSimple(plugin.text("desk.title"), plugin.text(drive == null ? "desk.content" : "desk.running"));
-        for (String button : drive == null ? DESK : RUNNING) window.addButton(new ElementButton(plugin.text("desk." + button)));
-        desks.put(player.showFormWindow(window), player.getName());
+        String[] buttons = buttons();
+        var window = new FormWindowSimple(plugin.text("desk.title"),
+                plugin.text(drive == null ? "desk.content" : held() ? "desk.running" : "status.halted"));
+        for (String button : buttons) window.addButton(new ElementButton(plugin.text("desk." + button)));
+        desks.put(player.showFormWindow(window), new Desk(player.getName(), buttons));
+    }
+
+    private String[] buttons() {
+        return drive == null ? DESK : held() ? RUNNING : HALTED;
     }
 
     /**
@@ -500,10 +517,25 @@ final class StandingCar implements Listener {
     @EventHandler
     public void onDesk(PlayerFormRespondedEvent event) {
         Player player = event.getPlayer();
-        if (!desks.remove(event.getFormID(), player.getName())) return;
+        Desk shown = desks.get(event.getFormID());
+        if (shown == null || !shown.player().equals(player.getName())) return;
+        desks.remove(event.getFormID());
         if (!(event.getResponse() instanceof FormResponseSimple response)) return;
         if (place == null || !(player.riding instanceof CarSeat seat && seat.driver)) return;
         int button = response.getClickedButtonId();
+        // The train changed under an open desk: its buttons mean something else now.
+        if (shown.buttons() != buttons()) {
+            desk(player);
+            return;
+        }
+        if (drive != null && !held()) {
+            if (button == 0) plugin.tell(player, "car." + depart().name());
+            if (button == 1) {
+                seat.driver = false;
+                seat.dismountEntity(player);
+            }
+            return;
+        }
         if (drive != null) {
             if (button == 0) seat.push = 40;
             if (button == 1) seat.push = -40;
@@ -550,6 +582,7 @@ final class StandingCar implements Listener {
         }
         if (drive != null) {
             // It stopped where it could not stand: drive on from the same run.
+            drive.manual = driver() != null;
             running = plugin.getServer().getScheduler().scheduleRepeatingTask(plugin, this::move, 1);
             return Result.OK;
         }
@@ -636,13 +669,12 @@ final class StandingCar implements Listener {
             int car = along / CarLayout.LENGTH;
             // Forward and right as the set drives: both the other way round from the heading.
             riders.add(new Rider(seat, player, car, car * CarLayout.LENGTH + CarLayout.LENGTH / 2 - along, -across));
-            seat.locked = true;
         }
     }
 
     private Rider driver() {
         for (Rider rider : riders)
-            if (rider.seat().driver && !rider.seat().closed && rider.player().isOnline() && rider.player().riding == rider.seat())
+            if (rider.seat().driver && !rider.seat().closed && rider.player().isOnline())
                 return rider;
         return null;
     }
@@ -674,7 +706,7 @@ final class StandingCar implements Listener {
             CarPath.Pose pose = drive.path.pose(middle(skin.car()));
             carry(skin.entity(), pose.x(), pose.y() + 1, pose.z(), (pose.yaw() + (skin.backward() ? 0 : 180)) % 360);
         }
-        riders.removeIf(rider -> rider.seat().closed || !rider.player().isOnline() || rider.player().riding != rider.seat());
+        riders.removeIf(rider -> rider.seat().closed || !rider.player().isOnline());
         for (Rider rider : riders) {
             CarPath.Pose pose = drive.path.pose(middle(rider.car()));
             double[] at = pose.local(rider.forward(), rider.right());
@@ -696,7 +728,8 @@ final class StandingCar implements Listener {
         running = null;
         plugin.getLogger().info("train rests after " + Math.round(drive.position) + " rails, input " + (keysSeen ? "seen" : "never seen"));
         if (!drive.standable()) {
-            tellDriver("car.NO_STOP");
+            plugin.getLogger().info("train halted: no place to stand here");
+            tellRiders("car.NO_STOP");
             return;
         }
         Place from = place;
@@ -705,7 +738,8 @@ final class StandingCar implements Listener {
             cells.clear();
             taken.clear();
             place = from;
-            tellDriver("car.NOT_FREE");
+            plugin.getLogger().info("train halted: the space to stand in is not free or not loaded");
+            tellRiders("car.NOT_FREE");
             return;
         }
         drive = null;
@@ -722,7 +756,6 @@ final class StandingCar implements Listener {
             Track.Pos bench = cellPos(heading.dx * along + right.dx * across, 1, heading.dz * along + right.dz * across);
             carry(rider.seat(), bench.x() + 0.5, bench.y(), bench.z() + 0.5, yaw(heading.opposite()));
             rider.seat().aisle = new Vector3(bench.x() - right.dx * across + 0.5, bench.y(), bench.z() - right.dz * across + 0.5);
-            rider.seat().locked = false;
             plugin.tell(rider.player(), "car.arrived");
         }
         riders.clear();
@@ -730,9 +763,9 @@ final class StandingCar implements Listener {
         refresh();
     }
 
-    private void tellDriver(String key) {
-        for (Rider rider : riders)
-            if (rider.seat().driver) plugin.tell(rider.player(), key);
+    private void tellRiders(String key) {
+        for (Rider rider : riders) plugin.tell(rider.player(), key);
+        status();
     }
 
     /** Stops at the next place the set can stand. */
@@ -743,6 +776,9 @@ final class StandingCar implements Listener {
 
     /** Somebody pressed to get up but is held: the driver gets the desk, a passenger on the way is told to wait. */
     void keptSeated(CarSeat seat, Player player) {
+        int now = plugin.getServer().getTick();
+        if (now - seat.answered < (seat.driver ? 20 : 100)) return;
+        seat.answered = now;
         if (seat.driver) desk(player);
         else plugin.tell(player, player.hasPermission("tokatrain.admin") ? "car.keepSeatedAdmin" : "car.keepSeated");
     }
@@ -799,6 +835,12 @@ final class StandingCar implements Listener {
                 if (player.isOnline() && player.riding == seat) desk(player);
             }, 10);
         }
+    }
+
+    /** Somebody sent elsewhere is no longer aboard. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTeleport(cn.nukkit.event.player.PlayerTeleportEvent event) {
+        if (event.getPlayer().riding instanceof CarSeat seat) seat.close();
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
