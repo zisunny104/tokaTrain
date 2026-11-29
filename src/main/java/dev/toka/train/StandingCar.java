@@ -186,7 +186,7 @@ final class StandingCar implements Listener {
         return place == null ? null : plugin.getServer().getLevelByName(place.world());
     }
 
-    /** Opens or closes the doors of one side (-1 left, 1 right, 0 both) as seen in the direction of the car. */
+    /** Opens or closes the doors of one side (-1 left, 1 right, 0 both) as seen in the direction the cars were set down. */
     Result doors(int side, boolean open) {
         Level level = level();
         if (level == null) return Result.NONE;
@@ -237,7 +237,7 @@ final class StandingCar implements Listener {
     /**
      * Puts the entities on cars that have them and are missing theirs, after a restart or once the chunk is loaded
      * again: one in the middle of each car, and an end piece on each outer end of the set,
-     * the front being the end toward the way the cars were set down.
+     * the front being the end the cars were set down from.
      */
     void refresh() {
         Level level = level();
@@ -251,8 +251,8 @@ final class StandingCar implements Listener {
                     place.origin().z() + heading.dz * middle + 0.5);
             if (level.getChunkIfLoaded(position.getFloorX() >> 4, position.getFloorZ() >> 4) == null) continue;
             skin(level, position, yaw(heading), open);
-            if (i == 0) skin(level, position, yaw(heading.opposite()), CarModel.BACK);
-            if (i == place.cars() - 1) skin(level, position, yaw(heading), CarModel.FRONT);
+            if (i == 0) skin(level, position, yaw(heading.opposite()), CarModel.FRONT);
+            if (i == place.cars() - 1) skin(level, position, yaw(heading), CarModel.BACK);
         }
     }
 

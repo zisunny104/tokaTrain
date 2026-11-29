@@ -137,7 +137,8 @@ public final class Main extends PluginBase {
                     tell(sender, "cmd.usage");
                     return;
                 }
-                result = car.doors(side.equals("left") ? -1 : side.equals("right") ? 1 : 0, true);
+                // The front is the end set down from: the train faces against that way, so its sides are the other way round.
+                result = car.doors(side.equals("left") ? 1 : side.equals("right") ? -1 : 0, true);
             }
             default -> {
                 tell(sender, "cmd.usage");
