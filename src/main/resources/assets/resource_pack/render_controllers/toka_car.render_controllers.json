@@ -18,6 +18,9 @@
    "materials": [
     {
      "*": "Material.default"
+    },
+    {
+     "glass": "Material.glass"
     }
    ],
    "textures": [

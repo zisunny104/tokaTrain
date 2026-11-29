@@ -12,6 +12,7 @@ import cn.nukkit.nbt.tag.CompoundTag;
 /**
  * The look of a car: one custom entity drawn by the resource pack in the jar. It carries nobody and is never written to
  * the world; what can be walked on are the blocks set under it.
+ * CarSeat is the same entity unseen.
  */
 public class CarModel extends Entity implements CustomEntity {
     static final String IDENTIFIER = "toka:car";

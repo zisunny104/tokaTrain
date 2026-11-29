@@ -4,7 +4,8 @@
   "description": {
    "identifier": "toka:car",
    "materials": {
-    "default": "entity_emissive_alpha"
+    "default": "entity_emissive_alpha",
+    "glass": "entity_alphablend"
    },
    "textures": {
     "default": "textures/entity/toka_car"

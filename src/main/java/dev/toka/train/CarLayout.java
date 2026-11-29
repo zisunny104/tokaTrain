@@ -19,6 +19,11 @@ final class CarLayout {
 
     private CarLayout() {}
 
+    /** Whether a block of a car is part of a bench. */
+    static boolean bench(Cell cell) {
+        return cell.id() == SEAT;
+    }
+
     /** Position in the body (1 to 11) of the two doors, each two wide. */
     private static boolean door(int along) {
         return along == 3 || along == 4 || along == 8 || along == 9;

@@ -12,16 +12,18 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 PACK = Path(__file__).resolve().parent.parent / 'src/main/resources/assets/resource_pack'
-VERSION = [0, 8, 0]
+VERSION = [0, 9, 0]
 
 COLOURS = {
     'body': (214, 218, 222), 'stripe': (36, 84, 160), 'roof': (66, 70, 78), 'door': (224, 122, 40),
     'floor': (104, 108, 114), 'seat': (44, 104, 170), 'bellows': (32, 32, 36), 'frame': (52, 55, 62),
     'wheel': (24, 24, 26), 'pole': (236, 190, 40), 'light': (255, 248, 214), 'inside': (232, 228, 216),
-    'tail': (232, 36, 36), 'signal': (255, 150, 20), 'unlit': (92, 70, 48),
+    'tail': (232, 36, 36), 'signal': (255, 150, 20), 'unlit': (92, 70, 48), 'glass': (22, 30, 40),
 }
 # These shine in the dark: the material takes a low alpha as light of its own.
 GLOWING = {'light', 'tail', 'signal'}
+# How solid the dark window panes are; they are a bone of their own, drawn with a material that blends.
+GLASS_ALPHA = 120
 NAMES = list(COLOURS)
 
 cubes = []
@@ -47,6 +49,8 @@ def wall(z0, z1, windows):
     for i in range(windows + 1):
         start = z0 + i * (pane + 3)
         both('body', 22, 24, 18, 33, start, start + 3)
+        if i < windows:
+            both('glass', 22.7, 23.3, 18, 33, start + 3, start + 3 + pane)
     # bench along the wall, with its back, and a pole at either end
     both('seat', 13, 22, 5, 8, z0 + 2, z1 - 2)
     both('seat', 20, 22, 8, 17, z0 + 2, z1 - 2)
@@ -77,6 +81,7 @@ def doors(z0, open_right, open_left):
             box('door', x0, x1, 31, 36, near, far)
             box('door', x0, x1, 15, 31, near, near + 4)
             box('door', x0, x1, 15, 31, far - 4, far)
+            box('glass', (x0 + x1) / 2 - 0.2, (x0 + x1) / 2 + 0.2, 15, 31, near + 4, far - 4)
         if not is_open:
             box('frame', x0, x1, 0, 36, z0 + 15.5, z0 + 16.5)
 
@@ -113,6 +118,7 @@ def car(open_right=False, open_left=False):
         both('body', 8, 11, 18, 33, near, far)
         both('body', 19, 22, 18, 33, near, far)
         both('body', 8, 22, 33, 40, near, far)
+        both('glass', 11, 19, 18, 33, *sorted((end * 93.2, end * 93.8)))
         box('body', -8, 8, 33, 40, near, far)
         # only half a block of gangway shows, in the middle, meeting the next car's
         near, far = sorted((end * 96, end * 104))
@@ -140,6 +146,7 @@ def cover(lamp='light'):
     box('inside', -9, 9, 0, 18, -102, -100.5)
     box('inside', -9, 9, 30, 33, -102, -100.5)
     both('inside', 6, 9, 18, 30, -102, -100.5)
+    box('glass', -6, 6, 18, 30, -101.5, -101)
     # lamps on the end wall: white at the front of the set, red at its back
     for y0, y1 in ((3, 8), (34.5, 38)):
         # a rim standing proud of the end wall, the lamp lying deep inside it
@@ -172,14 +179,14 @@ def pack():
         'version': VERSION, 'min_engine_version': [1, 20, 0]}, 'modules': [
         {'type': 'resources', 'uuid': 'b4c3a7d9-1e25-4a8f-8b66-0f5d9c2e7a41', 'version': VERSION}]})
     write('entity/toka_car.entity.json', {'format_version': '1.10.0', 'minecraft:client_entity': {'description': {
-        'identifier': 'toka:car', 'materials': {'default': 'entity_emissive_alpha'},
+        'identifier': 'toka:car', 'materials': {'default': 'entity_emissive_alpha', 'glass': 'entity_alphablend'},
         'textures': {'default': 'textures/entity/toka_car'},
         'geometry': {name: 'geometry.toka_car_' + name for name in GEOMETRIES},
         'render_controllers': ['controller.render.toka_car']}}})
     write('render_controllers/toka_car.render_controllers.json', {'format_version': '1.8.0', 'render_controllers': {
         'controller.render.toka_car': {
             'arrays': {'geometries': {'Array.shape': ['Geometry.' + name for name in GEOMETRIES]}},
-            'geometry': 'Array.shape[query.variant]', 'materials': [{'*': 'Material.default'}],
+            'geometry': 'Array.shape[query.variant]', 'materials': [{'*': 'Material.default'}, {'glass': 'Material.glass'}],
             'textures': ['Texture.default']}}})
     faces = ('north', 'south', 'east', 'west', 'up', 'down')
     shapes = []
@@ -188,16 +195,17 @@ def pack():
         shapes.append({'description': {'identifier': 'geometry.toka_car_' + name, 'texture_width': 64, 'texture_height': 64,
                                        'visible_bounds_width': 16, 'visible_bounds_height': 6,
                                        'visible_bounds_offset': [0, 1, 0]},
-                       'bones': [{'name': 'car', 'pivot': [0, 0, 0], 'cubes': [
+                       'bones': [{'name': bone, 'pivot': [0, 0, 0], 'cubes': [
                            {'origin': list(origin), 'size': list(size),
                             'uv': {f: {'uv': uv(c), 'uv_size': [8, 8]} for f in faces}}
-                           for c, origin, size in cubes]}]})
+                           for c, origin, size in cubes if (c == 'glass') == (bone == 'glass')]}
+                           for bone in ('car', 'glass')]})
     write('models/entity/toka_car.geo.json', {'format_version': '1.12.0', 'minecraft:geometry': shapes})
     texture = Image.new('RGBA', (64, 64), (0, 0, 0, 0))
     draw = ImageDraw.Draw(texture)
     for i, name in enumerate(NAMES):
         x, y = i % 4 * 16, i // 4 * 16
-        draw.rectangle([x, y, x + 15, y + 15], fill=COLOURS[name] + (10 if name in GLOWING else 255,))
+        draw.rectangle([x, y, x + 15, y + 15], fill=COLOURS[name] + (10 if name in GLOWING else GLASS_ALPHA if name == 'glass' else 255,))
     (PACK / 'textures/entity').mkdir(parents=True, exist_ok=True)
     texture.save(PACK / 'textures/entity/toka_car.png')
 

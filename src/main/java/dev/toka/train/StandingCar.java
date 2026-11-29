@@ -35,6 +35,10 @@ final class StandingCar implements Listener {
     /** Open doors: 1 the left ones, 2 the right ones. */
     private int open;
     private final java.util.List<CarModel> skins = new java.util.ArrayList<>();
+    private final java.util.List<CarSeat> seats = new java.util.ArrayList<>();
+    /** Counts the door changes, so that doors somebody else has moved since are not shut by an earlier click. */
+    private int doorChange;
+    private final Map<String, Integer> clicked = new HashMap<>();
     /** The blocks of the standing car by position. */
     private final Map<Track.Pos, CarLayout.Cell> cells = new HashMap<>();
     /** The rails the floor stands in for, to be put back. */
@@ -199,6 +203,7 @@ final class StandingCar implements Listener {
         });
         int bits = side < 0 ? 1 : side > 0 ? 2 : 3;
         this.open = open ? this.open | bits : this.open & ~bits;
+        doorChange++;
         write();
         skins.forEach(CarModel::close);
         refresh();
@@ -222,6 +227,10 @@ final class StandingCar implements Listener {
         remember(null);
         write();
         hide();
+        seats.forEach(seat -> {
+            if (!seat.closed) seat.close();
+        });
+        seats.clear();
         return Result.OK;
     }
 
@@ -288,10 +297,83 @@ final class StandingCar implements Listener {
         if (part(event.getBlock())) event.setCancelled();
     }
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    /**
+     * A click on a door opens that side, one on a bench from inside the car sits down. Protection of the land does not
+     * keep passengers from either, and a click never swings the trapdoors the doors and windows are made of.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onTouch(PlayerInteractEvent event) {
-        // The doors and windows are trapdoors: a click must not swing them.
-        if (event.getAction() == PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK && part(event.getBlock())) event.setCancelled();
+        if (event.getAction() != PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK || !part(event.getBlock())) return;
+        event.setCancelled();
+        Player player = event.getPlayer();
+        int now = plugin.getServer().getTick();
+        Integer last = clicked.put(player.getName(), now);
+        if (last != null && now - last < 8 || player.riding != null || player.isSneaking()) return;
+        Block block = event.getBlock();
+        var pos = new Track.Pos(block.getFloorX(), block.getFloorY(), block.getFloorZ());
+        CarLayout.Cell original = original(pos);
+        if (original == null) return;
+        if (original.side() != 0) clickDoor(original.side());
+        else if (CarLayout.bench(original) && inside(player)) sit(player, pos);
+    }
+
+    /** The block of the car as it would be seen, also where an entity hides it. */
+    private CarLayout.Cell original(Track.Pos pos) {
+        for (CarLayout.Cell cell : CarLayout.cells(place.heading(), place.cars()))
+            if (place.origin().x() + cell.x() == pos.x() && place.origin().y() + cell.y() == pos.y()
+                    && place.origin().z() + cell.z() == pos.z()) return cell;
+        return null;
+    }
+
+    private boolean inside(Player player) {
+        return cells.containsKey(new Track.Pos(player.getFloorX(), (int) Math.floor(player.y + 0.1), player.getFloorZ()));
+    }
+
+    private void clickDoor(int side) {
+        if (!plugin.getConfig().getBoolean("click-doors", true) || doors(side, true) != Result.OK) return;
+        int seconds = plugin.getConfig().getInt("door-seconds", 10);
+        if (seconds > 0) shutLater(side, doorChange, seconds * 20);
+    }
+
+    private void shutLater(int side, int change, int ticks) {
+        plugin.getServer().getScheduler().scheduleDelayedTask(plugin, () -> {
+            if (place == null || change != doorChange) return;
+            if (blocked(side)) shutLater(side, change, 20);
+            else doors(side, false);
+        }, ticks);
+    }
+
+    /** Whether somebody stands in a doorway of that side. */
+    private boolean blocked(int side) {
+        Level level = level();
+        if (level == null) return false;
+        for (var entry : cells.entrySet()) {
+            if (entry.getValue().side() != side) continue;
+            Track.Pos pos = entry.getKey();
+            var box = new cn.nukkit.math.SimpleAxisAlignedBB(pos.x(), pos.y(), pos.z(), pos.x() + 1, pos.y() + 1, pos.z() + 1);
+            for (Player player : level.getPlayers().values())
+                if (player.boundingBox.intersectsWith(box)) return true;
+        }
+        return false;
+    }
+
+    private void sit(Player player, Track.Pos bench) {
+        if (!CarModel.registered()) return;
+        seats.removeIf(seat -> seat.closed);
+        for (CarSeat seat : seats)
+            if (seat.getFloorX() == bench.x() && seat.getFloorZ() == bench.z()) return;
+        // The aisle is the middle line of the car, beside the bench.
+        boolean alongZ = place.heading().dz != 0;
+        var aisle = new Vector3((alongZ ? place.origin().x() : bench.x()) + 0.5, bench.y(),
+                (alongZ ? bench.z() : place.origin().z()) + 0.5);
+        var position = new Vector3(bench.x() + 0.5, bench.y(), bench.z() + 0.5);
+        var chunk = player.getLevel().getChunk(bench.x() >> 4, bench.z() >> 4, false);
+        var seat = new CarSeat(plugin, chunk, cn.nukkit.entity.Entity.getDefaultNBT(position), aisle,
+                (float) plugin.getConfig().getDouble("seat-height", 1.5));
+        seat.spawnToAll();
+        seats.add(seat);
+        seat.mountEntity(player);
+        seat.scheduleUpdate();
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
