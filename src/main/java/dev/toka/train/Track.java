@@ -84,6 +84,29 @@ final class Track {
         return null;
     }
 
+    /**
+     * Like {@link #next}, and where the rails do not meet there, as at a switch set the other way, on to whatever rail
+     * lies where this one points: a set of cars is not thrown off by that. Null only where there is no rail at all.
+     */
+    static Pos onward(Rails rails, Pos previous, Pos current) {
+        Pos joined = next(rails, previous, current);
+        if (joined != null) return joined;
+        int shape = rails.shape(current.x(), current.y(), current.z());
+        if (shape < 0) return null;
+        // Out of the end of this rail that does not lead back; straight on if neither end leads back.
+        Side travel = null;
+        for (Side side : Side.values())
+            if (current.x() - previous.x() == side.dx && current.z() - previous.z() == side.dz) travel = side;
+        if (travel == null) return null;
+        Side back = travel.opposite();
+        Side out = ENDS[shape][0] == back ? ENDS[shape][1] : ENDS[shape][1] == back ? ENDS[shape][0] : travel;
+        for (int y : new int[]{current.y(), current.y() + 1, current.y() - 1}) {
+            var pos = new Pos(current.x() + out.dx, y, current.z() + out.dz);
+            if (rails.shape(pos.x(), pos.y(), pos.z()) >= 0) return pos;
+        }
+        return null;
+    }
+
     /** The rails from a start going out of one side, the start included, at most {@code length} of them. */
     static List<Pos> trace(Rails rails, Pos start, Side side, int length) {
         List<Pos> path = new ArrayList<>(List.of(start));

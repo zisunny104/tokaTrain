@@ -35,6 +35,19 @@ public class TrackTest {
         assertNull(Track.neighbour(rails, a, Track.Side.EAST));
     }
 
+    @Test public void aSwitchSetTheOtherWayDoesNotEndTheLine() {
+        var a = rail(0, 0, 0, 1);
+        var b = rail(1, 0, 0, 1);
+        var turned = rail(2, 0, 0, 8);     // joins north and west: nothing to the east
+        var curve = rail(3, 0, 0, 6);      // joins south and east, not facing back
+        assertEquals(turned, Track.onward(rails, a, b));
+        var c = rail(2, 0, 5, 1);
+        var d = rail(3, 0, 5, 1);
+        var away = rail(4, 0, 5, 0);       // lies across the way
+        assertEquals(away, Track.onward(rails, c, d));
+        assertNull(Track.onward(rails, b, new Track.Pos(9, 0, 0)));
+    }
+
     @Test public void aRingIsNotTracedForever() {
         var a = rail(0, 0, 0, 6);
         rail(1, 0, 0, 7);

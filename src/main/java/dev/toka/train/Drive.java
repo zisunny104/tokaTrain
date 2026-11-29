@@ -53,7 +53,7 @@ final class Drive {
     private void extend() {
         while (!end && blocks.size() < Math.min(LIMIT, position + length + AHEAD)) {
             Track.Pos current = blocks.get(blocks.size() - 1);
-            Track.Pos next = Track.next(rails, blocks.get(blocks.size() - 2), current);
+            Track.Pos next = Track.onward(rails, blocks.get(blocks.size() - 2), current);
             if (next == null) {
                 // An unloaded chunk is not the end of the line.
                 if (level.getChunkIfLoaded((current.x() + Integer.signum(current.x() - blocks.get(blocks.size() - 2).x())) >> 4,
@@ -63,6 +63,17 @@ final class Drive {
             add(next);
         }
         if (blocks.size() >= LIMIT) end = true;
+    }
+
+    /** The rail at the head and the ones around where it should go on, for the log. */
+    String ahead() {
+        Track.Pos head = blocks.get(length - 1), behind = blocks.get(length - 2);
+        var text = new StringBuilder("head " + head.x() + " " + head.y() + " " + head.z() + " shape " + shape(head));
+        int dx = head.x() - behind.x(), dz = head.z() - behind.z();
+        for (int step = 1; step <= 3; step++)
+            text.append(", +").append(step).append(" shape ")
+                    .append(rails.shape(head.x() + dx * step, head.y(), head.z() + dz * step));
+        return text.toString();
     }
 
     /** Whether the whole set can stand as blocks at a position: flat, straight rails all one way. */

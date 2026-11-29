@@ -568,7 +568,7 @@ final class StandingCar implements Listener {
         if (drive.manual) driver().seat().lever = 0;
         keysSeen = false;
         plugin.getLogger().info("train departs, " + riders.size() + " aboard, " + (drive.manual ? "driven" : "by itself")
-                + ", " + (drive.path.size() - length) + " rails ahead read");
+                + ", " + (drive.path.size() - length) + " rails ahead read; " + drive.ahead());
         if (drive.manual) plugin.tell(driver().player(), "car.drive");
         write();
         running = plugin.getServer().getScheduler().scheduleRepeatingTask(plugin, this::move, 1);
