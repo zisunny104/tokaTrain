@@ -332,13 +332,14 @@ final class StandingCar implements Listener {
                 : running == null ? "status.halted" : drive.stopping() ? "status.stopping" : "status.driving");
         // Blocks a tick, said as kilometres an hour with a block for a metre.
         if (drive != null) text += " §f" + Math.round(drive.speed * 20 * 3.6) + " km/h";
+        // The top is about the train, the line above the hotbar about driving it.
         for (Player player : aboard) {
-            String role = player.riding instanceof CarSeat seat && seat.driver ? "status.driver" : "status.passenger";
-            String step = "";
-            if (held() && player.riding instanceof CarSeat seat && seat.driver)
-                step = " " + (seat.emergency ? plugin.text("status.emergency")
+            topBar.show(player, text);
+            if (player.riding instanceof CarSeat seat && seat.driver) {
+                String step = !held() ? "" : " " + (seat.emergency ? plugin.text("status.emergency")
                         : plugin.text(seat.notch < 0 ? "status.brake" : seat.notch > 0 ? "status.power" : "status.coast"));
-            topBar.show(player, plugin.text(role) + " " + text + step);
+                plugin.deskLine(player, plugin.text("status.driver") + step);
+            }
             shown.add(player);
         }
     }

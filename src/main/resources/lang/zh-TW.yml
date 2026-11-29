@@ -73,7 +73,6 @@ status:
   power: "§e加速"
   emergency: "§c緊急制動"
   driver: "§d[駕駛]"
-  passenger: "§7[乘客]"
   closed: "§b列車停靠中 §7車門關閉"
   openLeft: "§b列車停靠中 §a左側車門開啟 §7（面向車頭）"
   openRight: "§b列車停靠中 §a右側車門開啟 §7（面向車頭）"

@@ -81,12 +81,22 @@ public final class Main extends PluginBase {
         sender.sendMessage(messages.text(key, args));
     }
 
+    /** Until which tick a passing word holds the line above the hotbar. */
+    private final java.util.Map<String, Integer> hintUntil = new java.util.HashMap<>();
+
+    /** What the driver always sees above the hotbar; a passing word goes first. */
+    void deskLine(Player player, String text) {
+        if (getServer().getTick() >= hintUntil.getOrDefault(player.getName(), 0)) player.sendActionBar(text, 0, 30, 5);
+    }
+
     /** A passing word to somebody aboard, above the hotbar: the chat would fill up with these. */
     void hint(Player player, String key) {
         if (key.equals("car.OK")) return;
         String text = messages.text(key);
         // Longer ones stay longer.
-        player.sendActionBar(text, 5, Math.max(40, Math.min(160, text.length() * 2)), 10);
+        int stay = Math.max(40, Math.min(160, text.length() * 2));
+        hintUntil.put(player.getName(), getServer().getTick() + stay + 15);
+        player.sendActionBar(text, 5, stay, 10);
     }
 
     @Override
