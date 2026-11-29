@@ -12,7 +12,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 PACK = Path(__file__).resolve().parent.parent / 'src/main/resources/assets/resource_pack'
-VERSION = [0, 6, 0]
+VERSION = [0, 7, 0]
 
 COLOURS = {
     'body': (214, 218, 222), 'stripe': (36, 84, 160), 'roof': (66, 70, 78), 'door': (224, 122, 40),
@@ -57,18 +57,27 @@ def wall(z0, z1, windows):
 
 
 def doors(z0, open_right, open_left):
-    """A doorway of two blocks with two sliding leaves; open ones stand inside the wall beside the doorway."""
+    """
+    A doorway of two blocks with two leaves, flush with the wall when shut. Open ones have come out and slid along the
+    outside of the wall, so they cut through neither the wall nor what stands inside.
+    """
     both('body', 22, 24, 36, 40, z0, z0 + 32)
     for sign, is_open in ((-1, open_right), (1, open_left)):
+        x0, x1 = sorted((sign * 24.3, sign * 25.5)) if is_open else sorted((sign * 22, sign * 23))
         for leaf, away in ((z0, -16), (z0 + 16, 16)):
-            z = leaf + (away if is_open else 0)
-            x0, x1 = sorted((sign * 21.4, sign * 22)) if is_open else sorted((sign * 22, sign * 23))
-            box('door', x0, x1, 0, 15, z, z + 16)
-            box('door', x0, x1, 31, 36, z, z + 16)
-            box('door', x0, x1, 15, 31, z, z + 4)
-            box('door', x0, x1, 15, 31, z + 12, z + 16)
+            # shut leaves leave a thin gap between them for the rubber strip
+            near, far = leaf, leaf + 16
+            if is_open:
+                near, far = near + away, far + away
+            elif away < 0:
+                far -= 0.5
+            else:
+                near += 0.5
+            box('door', x0, x1, 0, 15, near, far)
+            box('door', x0, x1, 31, 36, near, far)
+            box('door', x0, x1, 15, 31, near, near + 4)
+            box('door', x0, x1, 15, 31, far - 4, far)
         if not is_open:
-            x0, x1 = sorted((sign * 22.5, sign * 23.5))
             box('frame', x0, x1, 0, 36, z0 + 15.5, z0 + 16.5)
 
 
@@ -99,7 +108,7 @@ def car(open_right=False, open_left=False):
         # the end wall of the car, thick, with a window on each side of the way through
         near, far = sorted((end * 91, end * 96))
         both('body', 8, 22, 0, 10, near, far)
-        both('stripe', 8, 22.1, 10, 14, *sorted((end * 91, end * 96.2)))
+        both('stripe', 8, 22.1, 10, 14, *sorted((end * 91, end * 96)))
         both('body', 8, 22, 14, 18, near, far)
         both('body', 8, 11, 18, 33, near, far)
         both('body', 19, 22, 18, 33, near, far)
@@ -108,8 +117,9 @@ def car(open_right=False, open_left=False):
         # only half a block of gangway shows, in the middle, meeting the next car's
         near, far = sorted((end * 96, end * 104))
         box('floor', -9, 9, -4, 0, near, far)
-        both('bellows', 9, 11, -4, 35, near, far)
-        box('bellows', -9, 9, 33, 35, near, far)
+        near, far = sorted((end * 96, end * 102))
+        both('bellows', 9, 11, -4, 33, near, far)
+        box('bellows', -11, 11, 33, 35, near, far)
         near, far = sorted((end * 102, end * 104))
         both('frame', 9, 13, -4, 36, near, far)
         box('frame', -9, 9, 33, 36, near, far)
@@ -132,7 +142,7 @@ def cover(lamp='light'):
     both('inside', 6, 9, 18, 30, -102, -100.5)
     # lamps on the end wall: white at the front of the set, red at its back
     both(lamp, 14, 19, 3, 8, -96.6, -96)
-    both(lamp, 3, 8, 36.5, 39.5, -104.6, -104)
+    both(lamp, 14, 19, 34.5, 38, -96.6, -96)
 
 
 GEOMETRIES = {'closed': lambda: car(), 'left': lambda: car(open_left=True), 'right': lambda: car(open_right=True),
