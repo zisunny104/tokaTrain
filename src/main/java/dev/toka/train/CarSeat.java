@@ -24,8 +24,10 @@ public final class CarSeat extends CarModel implements EntityRideable {
     boolean driver;
     /** The forward or back the rider is pressing, -1 to 1. */
     double lever;
-    /** Ticks of power (or, below 0, of brake) still to come from a button of the desk. */
-    int push;
+    /** The step of the lever, from -2 (brake) over 0 (coasting) to 2 (power). */
+    int notch;
+    /** Held until the lever is put back to coasting. */
+    boolean emergency;
 
     CarSeat(Plugin plugin, StandingCar car, FullChunk chunk, CompoundTag nbt, Vector3 aisle, float height) {
         super(chunk, nbt);

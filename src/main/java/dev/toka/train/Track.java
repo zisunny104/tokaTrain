@@ -89,8 +89,6 @@ final class Track {
      * lies where this one points: a set of cars is not thrown off by that. Null only where there is no rail at all.
      */
     static Pos onward(Rails rails, Pos previous, Pos current) {
-        Pos joined = next(rails, previous, current);
-        if (joined != null) return joined;
         int shape = rails.shape(current.x(), current.y(), current.z());
         if (shape < 0) return null;
         // Out of the end of this rail that does not lead back; straight on if neither end leads back.
@@ -99,10 +97,19 @@ final class Track {
             if (current.x() - previous.x() == side.dx && current.z() - previous.z() == side.dz) travel = side;
         if (travel == null) return null;
         Side back = travel.opposite();
-        Side out = ENDS[shape][0] == back ? ENDS[shape][1] : ENDS[shape][1] == back ? ENDS[shape][0] : travel;
-        for (int y : new int[]{current.y(), current.y() + 1, current.y() - 1}) {
-            var pos = new Pos(current.x() + out.dx, y, current.z() + out.dz);
-            if (rails.shape(pos.x(), pos.y(), pos.z()) >= 0) return pos;
+        // Only a rail that leads back says where to go on. A curve facing elsewhere is crossed straight: following one
+        // of its ends would turn off the line, and which way would depend on the direction of travel.
+        Side out = travel;
+        if (ENDS[shape][0] == back || ENDS[shape][1] == back) {
+            Pos joined = next(rails, previous, current);
+            if (joined != null) return joined;
+            out = ENDS[shape][0] == back ? ENDS[shape][1] : ENDS[shape][0];
+        }
+        for (Side side : new Side[]{out, travel}) {
+            for (int y : new int[]{current.y(), current.y() + 1, current.y() - 1}) {
+                var pos = new Pos(current.x() + side.dx, y, current.z() + side.dz);
+                if (rails.shape(pos.x(), pos.y(), pos.z()) >= 0) return pos;
+            }
         }
         return null;
     }

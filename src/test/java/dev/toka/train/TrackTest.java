@@ -48,6 +48,14 @@ public class TrackTest {
         assertNull(Track.onward(rails, b, new Track.Pos(9, 0, 0)));
     }
 
+    @Test public void aCurveFacingElsewhereIsCrossedStraight() {
+        var a = rail(0, 0, 0, 1);
+        var curve = rail(1, 0, 0, 6);      // joins south and east, approached from the west
+        rail(1, 0, 1, 0);                  // a line to the south of it
+        var ahead = rail(2, 0, 0, 1);
+        assertEquals(ahead, Track.onward(rails, a, curve));
+    }
+
     @Test public void aRingIsNotTracedForever() {
         var a = rail(0, 0, 0, 6);
         rail(1, 0, 0, 7);

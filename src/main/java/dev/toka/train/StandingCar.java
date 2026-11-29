@@ -30,7 +30,7 @@ import java.util.Map;
  * Where the cars stand and which rails they took is written down before the first block is set, to put everything back.
  */
 final class StandingCar implements Listener {
-    enum Result { OK, EXISTS, NONE, NO_STRAIGHT, NOT_FREE, NOT_LOADED, SHORT_STATION, NO_ENTITY, MOVING, NOT_SHELL, NO_SEAT, NOT_MOVING, NO_STOP, END, TURNED }
+    enum Result { NO_BACK, OK, EXISTS, NONE, NO_STRAIGHT, NOT_FREE, NOT_LOADED, SHORT_STATION, NO_ENTITY, MOVING, NOT_SHELL, NO_SEAT, NOT_MOVING, NO_STOP, END, TURNED }
 
     private record Rail(int id, int data) {}
 
@@ -70,8 +70,10 @@ final class StandingCar implements Listener {
 
     /** Whether the driver's keys have reached the server since setting off, for the log. */
     private boolean keysSeen;
-    private static final String[] DESK = {"left", "right", "both", "close", "depart", "leave", "turn"}, RUNNING = {"faster", "slower", "stop", "keep"},
-            HALTED = {"depart", "leave"};
+    private static final String[] DESK = {"left", "right", "both", "close", "depart", "leave", "turn"}, RUNNING = {"emergency", "stop", "keep"},
+            HALTED = {"depart", "back", "leave"};
+    /** Hotbar slots, counted from 0: the coasting step of the lever, then past its two power steps the other things. */
+    private static final int NEUTRAL = 3, LEFT_DOORS = 6, RIGHT_DOORS = 7, DESK_SLOT = 8;
     /** Who each desk form that is open belongs to. */
     private final Map<Integer, Desk> desks = new HashMap<>();
 
@@ -305,7 +307,11 @@ final class StandingCar implements Listener {
         if (drive != null) text += " §f" + Math.round(drive.speed * 20 * 3.6) + " km/h";
         for (Player player : aboard) {
             String role = player.riding instanceof CarSeat seat && seat.driver ? "status.driver" : "status.passenger";
-            topBar.show(player, plugin.text(role) + " " + text);
+            String step = "";
+            if (held() && player.riding instanceof CarSeat seat && seat.driver)
+                step = " " + (seat.emergency ? plugin.text("status.emergency")
+                        : "§e" + (seat.notch < 0 ? "B" + -seat.notch : seat.notch > 0 ? "P" + seat.notch : "N"));
+            topBar.show(player, plugin.text(role) + " " + text + step);
             shown.add(player);
         }
     }
@@ -530,16 +536,22 @@ final class StandingCar implements Listener {
         }
         if (drive != null && !held()) {
             if (button == 0) plugin.tell(player, "car." + depart().name());
-            if (button == 1) {
+            if (button == 1) plugin.tell(player, "car." + back().name());
+            if (button == 2) {
                 seat.driver = false;
                 seat.dismountEntity(player);
             }
             return;
         }
         if (drive != null) {
-            if (button == 0) seat.push = 40;
-            if (button == 1) seat.push = -40;
-            if (button == 2) plugin.tell(player, "car." + brake().name());
+            if (button == 0) {
+                // The slot shows it, and picking the coasting one again releases it.
+                player.getInventory().setHeldItemIndex(0);
+                seat.emergency = true;
+                seat.notch = 0;
+                plugin.tell(player, "car.emergency");
+            }
+            if (button == 1) plugin.tell(player, "car." + brake().name());
             return;
         }
         // Left and right as the driver sees them: the other way round from the heading.
@@ -583,6 +595,7 @@ final class StandingCar implements Listener {
         if (drive != null) {
             // It stopped where it could not stand: drive on from the same run.
             drive.manual = driver() != null;
+            drive.resume();
             running = plugin.getServer().getScheduler().scheduleRepeatingTask(plugin, this::move, 1);
             return Result.OK;
         }
@@ -595,10 +608,13 @@ final class StandingCar implements Listener {
         clearBlocks(level);
         cells.clear();
         taken.clear();
-        drive = new Drive(level, straight, plugin.getConfig().getBoolean("car-stations", false));
+        drive = new Drive(level, straight, plugin.getConfig().getBoolean("car-stations", false), (head, toward) -> fits(level, head, toward));
         // With nobody at the desk, as when started by command, it runs by itself.
         drive.manual = driver() != null;
-        if (drive.manual) driver().seat().lever = 0;
+        if (drive.manual) {
+            driver().seat().lever = 0;
+            neutral(driver());
+        }
         keysSeen = false;
         plugin.getLogger().info("train departs, " + riders.size() + " aboard, " + (drive.manual ? "driven" : "by itself")
                 + ", " + (drive.path.size() - length) + " rails ahead read; " + drive.ahead());
@@ -695,8 +711,9 @@ final class StandingCar implements Listener {
         double lever = 0;
         if (driver != null) {
             CarSeat seat = driver.seat();
-            lever = seat.push != 0 ? Integer.signum(seat.push) : seat.lever;
-            seat.push -= Integer.signum(seat.push);
+            // The keys work the lever only while it rests at coasting.
+            lever = seat.emergency ? Drive.EMERGENCY : seat.notch != 0 ? seat.notch
+                    : seat.lever > 0.5 ? 2 : seat.lever < -0.5 ? -2 : 0;
         }
         boolean arrived = drive.tick(lever,
                 Math.max(0.05, Math.min(1.2, plugin.getConfig().getDouble("car-speed", 0.7))));
@@ -728,7 +745,7 @@ final class StandingCar implements Listener {
         running = null;
         plugin.getLogger().info("train rests after " + Math.round(drive.position) + " rails, input " + (keysSeen ? "seen" : "never seen"));
         if (!drive.standable()) {
-            plugin.getLogger().info("train halted: no place to stand here");
+            plugin.getLogger().info("train halted: no place to stand, " + drive.where());
             tellRiders("car.NO_STOP");
             return;
         }
@@ -738,7 +755,7 @@ final class StandingCar implements Listener {
             cells.clear();
             taken.clear();
             place = from;
-            plugin.getLogger().info("train halted: the space to stand in is not free or not loaded");
+            plugin.getLogger().info("train halted: the space to stand in is not free or not loaded, " + drive.where());
             tellRiders("car.NOT_FREE");
             return;
         }
@@ -757,10 +774,39 @@ final class StandingCar implements Listener {
             carry(rider.seat(), bench.x() + 0.5, bench.y(), bench.z() + 0.5, yaw(heading.opposite()));
             rider.seat().aisle = new Vector3(bench.x() - right.dx * across + 0.5, bench.y(), bench.z() - right.dz * across + 0.5);
             plugin.tell(rider.player(), "car.arrived");
+            if (rider.seat().driver) neutral(rider);
         }
         riders.clear();
         hide();
         refresh();
+    }
+
+    private static void neutral(Rider driver) {
+        driver.seat().notch = 0;
+        driver.seat().emergency = false;
+        driver.player().getInventory().setHeldItemIndex(NEUTRAL);
+    }
+
+    /** Whether the cars could be built with the head on that rail; a chunk that is not loaded is found out on arriving. */
+    private boolean fits(Level level, Track.Pos head, Track.Side toward) {
+        for (CarLayout.Cell cell : CarLayout.cells(toward, place.cars())) {
+            int x = head.x() + cell.x(), y = head.y() + cell.y(), z = head.z() + cell.z();
+            if (level.getChunkIfLoaded(x >> 4, z >> 4) == null) continue;
+            int id = level.getBlockIdAt(x, y, z);
+            if (id == Block.AIR) continue;
+            // The same as survey(): only the ground beside the rail and the rail under the middle may be there.
+            if (y != head.y()) return false;
+            if (cn.nukkit.utils.Rail.isRailBlock(id) && (toward.dz != 0 ? cell.x() != 0 : cell.z() != 0)) return false;
+        }
+        return true;
+    }
+
+    /** A halted set returns to the last place it can stand. */
+    Result back() {
+        if (drive == null || running != null) return Result.NOT_MOVING;
+        if (!drive.back()) return Result.NO_BACK;
+        running = plugin.getServer().getScheduler().scheduleRepeatingTask(plugin, this::move, 1);
+        return Result.OK;
     }
 
     private void tellRiders(String key) {
@@ -829,12 +875,76 @@ final class StandingCar implements Listener {
         seat.mountEntity(player);
         seat.scheduleUpdate();
         if (driver) {
+            player.getInventory().setHeldItemIndex(NEUTRAL);
             plugin.tell(player, "desk.seated");
             // From the chair the desk cannot be aimed at: it comes up by itself, and again on sneaking.
             plugin.getServer().getScheduler().scheduleDelayedTask(plugin, () -> {
                 if (player.isOnline() && player.riding == seat) desk(player);
             }, 10);
         }
+    }
+
+    /** The hotbar is the driver's desk: slot 1 emergency, 2-3 brake, 4 coasting, 5-6 power, 7-8 doors, 9 the window. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onLever(cn.nukkit.event.player.PlayerItemHeldEvent event) {
+        if (!(event.getPlayer().riding instanceof CarSeat seat) || !seat.driver) return;
+        int slot = event.getSlot();
+        if (slot >= LEFT_DOORS) {
+            // Only where the selection stays: scrolling past does nothing.
+            Player player = event.getPlayer();
+            plugin.getServer().getScheduler().scheduleDelayedTask(plugin, () -> use(player, seat, slot), 6);
+            return;
+        }
+        // An emergency brake stays on until the lever is back at coasting, so that scrolling past it does not release it.
+        if (slot == 0) seat.emergency = true;
+        else if (slot == NEUTRAL) seat.emergency = false;
+        seat.notch = slot == 0 ? 0 : slot - NEUTRAL;
+        status();
+    }
+
+    /** The doors and the window of the hotbar; the selection then goes back to the lever, ready to be picked again. */
+    private void use(Player player, CarSeat seat, int slot) {
+        if (!player.isOnline() || player.riding != seat || player.getInventory().getHeldItemIndex() != slot) return;
+        player.getInventory().setHeldItemIndex(seat.emergency ? 0 : NEUTRAL + seat.notch);
+        if (slot == DESK_SLOT) {
+            desk(player);
+            return;
+        }
+        // Left and right as the driver sees them, as on the desk. Bit 2 of the open doors is the left side.
+        int side = slot == LEFT_DOORS ? 1 : -1;
+        Result result = doors(side, (open & (slot == LEFT_DOORS ? 2 : 1)) == 0);
+        if (result != Result.OK) plugin.tell(player, "car." + result.name());
+    }
+
+    private void keepHands(Player player, cn.nukkit.event.Cancellable event) {
+        if (!(player.riding instanceof CarSeat)) return;
+        event.setCancelled();
+        plugin.tell(player, "car.noBuild");
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onRiderBreak(BlockBreakEvent event) {
+        keepHands(event.getPlayer(), event);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onRiderPlace(BlockPlaceEvent event) {
+        keepHands(event.getPlayer(), event);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onRiderEmpty(cn.nukkit.event.player.PlayerBucketEmptyEvent event) {
+        keepHands(event.getPlayer(), event);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onRiderFill(cn.nukkit.event.player.PlayerBucketFillEvent event) {
+        keepHands(event.getPlayer(), event);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onRiderHit(cn.nukkit.event.entity.EntityDamageByEntityEvent event) {
+        if (event.getDamager() instanceof Player player) keepHands(player, event);
     }
 
     /** Somebody sent elsewhere is no longer aboard. */
