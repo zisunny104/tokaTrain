@@ -24,6 +24,11 @@ final class CarLayout {
         return cell.id() == SEAT;
     }
 
+    /** Whether a block of a car is one of its side windows. */
+    static boolean window(Cell cell) {
+        return cell.id() == WINDOW;
+    }
+
     /** Position in the body (1 to 11) of the two doors, each two wide. */
     private static boolean door(int along) {
         return along == 3 || along == 4 || along == 8 || along == 9;

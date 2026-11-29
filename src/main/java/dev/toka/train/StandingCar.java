@@ -104,6 +104,9 @@ final class StandingCar implements Listener {
     }
 
     private static CarLayout.Cell unseen(Track.Side heading, CarLayout.Cell cell) {
+        // Below a window the wall is one block, which nobody gets over under a roof two blocks up: the window is left open,
+        // out of the way of aiming and looking out.
+        if (CarLayout.window(cell)) return new CarLayout.Cell(cell.x(), cell.y(), cell.z(), 0, 0, 0);
         if (cell.id() != 0) return new CarLayout.Cell(cell.x(), cell.y(), cell.z(), Block.BARRIER, 0, cell.side());
         // An entity gives no light: every fourth block of the way through has an unseen light at head height.
         int along = cell.x() * heading.dx + cell.z() * heading.dz;
@@ -255,7 +258,9 @@ final class StandingCar implements Listener {
 
     private void clearBlocks(Level level) {
         cells.forEach((pos, cell) -> {
-            if (cell.id() != 0 && level.getBlockIdAt(pos.x(), pos.y(), pos.z()) == cell.id())
+            int now = level.getBlockIdAt(pos.x(), pos.y(), pos.z());
+            // A car stood up by an older version still has barriers where this one leaves room.
+            if (cell.id() != 0 ? now == cell.id() : place.shell() && now == Block.BARRIER)
                 level.setBlock(at(pos), Block.get(Block.AIR), true, false);
         });
         taken.forEach((pos, rail) -> {
