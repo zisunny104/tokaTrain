@@ -106,7 +106,7 @@ public final class Main extends PluginBase {
         return true;
     }
 
-    /** /train car place|remove|open left|right|both|close: the standing car being tried out. */
+    /** /train car place [cars]|remove|open left|right|both|close: the standing cars being tried out. */
     private void car(CommandSender sender, String[] args) {
         StandingCar.Result result;
         switch (args[1].toLowerCase(Locale.ROOT)) {
@@ -115,7 +115,12 @@ public final class Main extends PluginBase {
                     tell(sender, "cmd.playerOnly");
                     return;
                 }
-                result = car.place(player);
+                int cars = args.length > 2 ? Integer.parseInt(args[2]) : 1;
+                if (cars < 1 || cars > trains.maxCars()) {
+                    tell(sender, "cmd.usage");
+                    return;
+                }
+                result = car.place(player, cars);
             }
             case "remove" -> result = car.remove();
             case "close" -> result = car.doors(0, false);

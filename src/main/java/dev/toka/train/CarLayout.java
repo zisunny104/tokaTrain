@@ -52,18 +52,21 @@ final class CarLayout {
         };
     }
 
-    static List<Cell> cells(Track.Side heading) {
+    /** A set of cars one behind the other; the way through is shut at the two outer ends. */
+    static List<Cell> cells(Track.Side heading, int cars) {
         Track.Side right = right(heading);
         List<Cell> cells = new ArrayList<>();
-        for (int along = 0; along < LENGTH; along++) {
+        for (int step = 0; step < LENGTH * cars; step++) {
+            int along = step % LENGTH;
             boolean connection = along == 0 || along == LENGTH - 1;
+            boolean end = step == 0 || step == LENGTH * cars - 1;
             for (int across = -1; across <= 1; across++) {
-                int x = heading.dx * along + right.dx * across, z = heading.dz * along + right.dz * across;
+                int x = heading.dx * step + right.dx * across, z = heading.dz * step + right.dz * across;
                 Track.Side outward = across > 0 ? right : right.opposite();
                 cells.add(new Cell(x, 1, z, CONCRETE, connection ? BLUE : GRAY, 0));
                 cells.add(new Cell(x, 4, z, CONCRETE, connection ? BLUE : BLACK, 0));
                 for (int y = 2; y <= 3; y++) {
-                    if (across == 0) cells.add(new Cell(x, y, z, 0, 0, 0));
+                    if (across == 0 && !end) cells.add(new Cell(x, y, z, 0, 0, 0));
                     else if (connection) cells.add(new Cell(x, y, z, CONCRETE, BLUE, 0));
                     else if (door(along)) cells.add(new Cell(x, y, z, DOOR, panel(outward), across));
                     else if (y == 2) cells.add(new Cell(x, y, z, SEAT, back(outward), 0));

@@ -18,13 +18,13 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * A car standing as real blocks, one at a time while it is being tried out. It is only built into free space, so taking
+ * Cars standing as real blocks, one set at a time while they are being tried out. It is only built into free space, so taking
  * it away is setting its own blocks back to air; where it stands is written down before the first block is set.
  */
 final class StandingCar implements Listener {
-    enum Result { OK, EXISTS, NONE, NO_STRAIGHT, NOT_FREE, NOT_LOADED }
+    enum Result { OK, EXISTS, NONE, NO_STRAIGHT, NOT_FREE, NOT_LOADED, SHORT_STATION }
 
-    private record Place(String world, Track.Pos origin, Track.Side heading) {}
+    private record Place(String world, Track.Pos origin, Track.Side heading, int cars) {}
 
     private final Main plugin;
     private final File file;
@@ -38,14 +38,14 @@ final class StandingCar implements Listener {
         if (!file.exists()) return;
         Config config = new Config(file, Config.YAML);
         if (config.exists("world"))
-            remember(new Place(config.getString("world"), new Track.Pos(config.getInt("x"), config.getInt("y"), config.getInt("z")), Track.Side.valueOf(config.getString("heading"))));
+            remember(new Place(config.getString("world"), new Track.Pos(config.getInt("x"), config.getInt("y"), config.getInt("z")), Track.Side.valueOf(config.getString("heading")), config.getInt("cars", 1)));
     }
 
     private void remember(Place next) {
         place = next;
         cells.clear();
         if (next == null) return;
-        for (CarLayout.Cell cell : CarLayout.cells(next.heading()))
+        for (CarLayout.Cell cell : CarLayout.cells(next.heading(), next.cars()))
             cells.put(new Track.Pos(next.origin().x() + cell.x(), next.origin().y() + cell.y(), next.origin().z() + cell.z()), cell);
     }
 
@@ -58,6 +58,7 @@ final class StandingCar implements Listener {
             all.put("y", place.origin().y());
             all.put("z", place.origin().z());
             all.put("heading", place.heading().name());
+            all.put("cars", place.cars());
         }
         config.setAll(all);
         config.save();
@@ -72,19 +73,30 @@ final class StandingCar implements Listener {
         return new Vector3(pos.x(), pos.y(), pos.z());
     }
 
-    /** Builds the car on the straight track starting at the player's feet and running the way the player looks. */
-    Result place(Player player) {
+    /**
+     * Builds the cars running the way the player looks: in the middle of the station when the player stands on its
+     * powered rails, else starting at the player's feet.
+     */
+    Result place(Player player, int cars) {
         if (place != null) return Result.EXISTS;
         Level level = player.getLevel();
         Track.Side heading = Signs.facing(player.getYaw());
         var origin = new Track.Pos(player.getFloorX(), player.getFloorY(), player.getFloorZ());
         var rails = Trains.rails(level);
         int straight = heading.dz != 0 ? 0 : 1;
-        for (int along = 0; along < CarLayout.LENGTH; along++) {
+        int length = CarLayout.LENGTH * cars;
+        var station = Track.stretch(rails, pos -> level.getBlockIdAt(pos.x(), pos.y(), pos.z()) == Block.POWERED_RAIL, origin);
+        if (!station.isEmpty()) {
+            if (station.size() < length) return Result.SHORT_STATION;
+            // The run is ordered toward higher x or z; count from the end the car starts at.
+            int spare = (station.size() - length) / 2;
+            origin = station.get(heading.dx + heading.dz > 0 ? spare : station.size() - 1 - spare);
+        }
+        for (int along = 0; along < length; along++) {
             int shape = rails.shape(origin.x() + heading.dx * along, origin.y(), origin.z() + heading.dz * along);
             if (shape != straight) return Result.NO_STRAIGHT;
         }
-        remember(new Place(level.getFolderName(), origin, heading));
+        remember(new Place(level.getFolderName(), origin, heading, cars));
         Result blocked = !loaded(level, cells.keySet()) ? Result.NOT_LOADED
                 : cells.keySet().stream().anyMatch(pos -> level.getBlockIdAt(pos.x(), pos.y(), pos.z()) != Block.AIR) ? Result.NOT_FREE : null;
         if (blocked != null) {
