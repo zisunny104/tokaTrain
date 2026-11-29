@@ -99,8 +99,9 @@ final class StandingCar implements Listener {
     private boolean keysSeen;
     private static final String[] DESK = {"left", "right", "both", "close", "depart", "leave", "turn"}, RUNNING = {"emergency", "stop", "keep"},
             HALTED = {"depart", "back", "leave"};
-    /** Hotbar slots, counted from 0: the lever has emergency, brake, coasting and power, then come the other things. */
-    private static final int BRAKE = 1, NEUTRAL = 2, POWER = 3, LEFT_DOORS = 4, RIGHT_DOORS = 5, DESK_SLOT = 6, GO_SLOT = 7;
+    /** Hotbar slots, counted from 0: go or stop, the lever, the doors and the window; the emergency brake apart at the far end. */
+    private static final int GO_SLOT = 0, BRAKE = 1, NEUTRAL = 2, POWER = 3, LEFT_DOORS = 4, RIGHT_DOORS = 5, DESK_SLOT = 6,
+            EMERGENCY_SLOT = 8;
     /** Who each desk form that is open belongs to. */
     private final Map<Integer, Desk> desks = new HashMap<>();
 
@@ -575,7 +576,7 @@ final class StandingCar implements Listener {
         if (drive != null) {
             if (button == 0) {
                 // The slot shows it, and picking the coasting one again releases it.
-                player.getInventory().setHeldItemIndex(0);
+                player.getInventory().setHeldItemIndex(EMERGENCY_SLOT);
                 plugin.hotbar().showSoon(player);
                 seat.emergency = true;
                 seat.notch = 0;
@@ -919,21 +920,21 @@ final class StandingCar implements Listener {
         }
     }
 
-    /** The hotbar is the driver's desk: slot 1 emergency, 2 brake, 3 coasting, 4 power, 5-6 doors, 7 the window, 8 go or stop. */
+    /** The hotbar is the driver's desk: slot 1 go or stop, 2 brake, 3 coasting, 4 power, 5-6 doors, 7 the window, 9 emergency. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onLever(cn.nukkit.event.player.PlayerItemHeldEvent event) {
         if (!(event.getPlayer().riding instanceof CarSeat seat) || seat.car != this || !seat.driver) return;
         int slot = event.getSlot();
         plugin.hotbar().showSoon(event.getPlayer());
-        if (slot > GO_SLOT) return;
-        if (slot >= LEFT_DOORS) {
+        if (slot > DESK_SLOT && slot != EMERGENCY_SLOT) return;
+        if (slot == GO_SLOT || slot >= LEFT_DOORS && slot <= DESK_SLOT) {
             // Only where the selection stays: scrolling past does nothing.
             Player player = event.getPlayer();
             plugin.getServer().getScheduler().scheduleDelayedTask(plugin, () -> use(player, seat, slot), 6);
             return;
         }
         // An emergency brake stays on until the lever is back at coasting, so that scrolling past it does not release it.
-        if (slot == 0) seat.emergency = true;
+        if (slot == EMERGENCY_SLOT) seat.emergency = true;
         else if (slot == NEUTRAL) seat.emergency = false;
         seat.notch = slot == BRAKE ? -2 : slot == POWER ? 2 : 0;
         status();
@@ -942,7 +943,7 @@ final class StandingCar implements Listener {
     /** The doors and the window of the hotbar; the selection then goes back to the lever, ready to be picked again. */
     private void use(Player player, CarSeat seat, int slot) {
         if (!player.isOnline() || player.riding != seat || player.getInventory().getHeldItemIndex() != slot) return;
-        player.getInventory().setHeldItemIndex(seat.emergency ? 0 : seat.notch < 0 ? BRAKE : seat.notch > 0 ? POWER : NEUTRAL);
+        player.getInventory().setHeldItemIndex(seat.emergency ? EMERGENCY_SLOT : seat.notch < 0 ? BRAKE : seat.notch > 0 ? POWER : NEUTRAL);
         plugin.hotbar().showSoon(player);
         if (slot == DESK_SLOT) {
             desk(player);

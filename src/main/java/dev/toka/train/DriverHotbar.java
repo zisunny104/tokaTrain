@@ -24,9 +24,9 @@ import java.util.Set;
  * driver cannot use, drop or move items, since the real one under the picture would be the one acted on.
  */
 final class DriverHotbar implements Listener {
-    /** Slots 1 to 7, in the order the desk works them; slot 8 changes with what the train is doing. */
-    private static final String[] NAMES = {"emergency", "brake", "neutral", "power", "left", "right", "desk"};
-    private static final int[][] ITEMS = {{152, 0}, {35, 4}, {35, 0}, {35, 5}, {ItemID.WOODEN_DOOR, 0}, {ItemID.SPRUCE_DOOR, 0}, {ItemID.COMPASS, 0}};
+    /** Slots 1 to 9 in order; the first changes with what the train is doing, the eighth is left as it is. */
+    private static final String[] NAMES = {"go", "brake", "neutral", "power", "left", "right", "desk", null, "emergency"};
+    private static final int[][] ITEMS = {{0, 0}, {35, 4}, {35, 0}, {35, 5}, {ItemID.WOODEN_DOOR, 0}, {ItemID.SPRUCE_DOOR, 0}, {ItemID.COMPASS, 0}, null, {152, 0}};
 
     private final Main plugin;
     private final Set<Player> shown = new HashSet<>();
@@ -44,11 +44,12 @@ final class DriverHotbar implements Listener {
         if (!plugin.getConfig().getBoolean("driver-hotbar-items", true) || !drives(player)) return;
         shown.add(player);
         String go = ((CarSeat) player.riding).car.goAction();
-        for (int slot = 0; slot <= NAMES.length; slot++) {
-            boolean last = slot == NAMES.length;
-            int id = !last ? ITEMS[slot][0] : go.equals("stop") ? ItemID.CLOCK : go.equals("turn") ? ItemID.ARROW : ItemID.EMERALD;
-            Item item = Item.get(id, last ? 0 : ITEMS[slot][1], 1);
-            item.setCustomName(plugin.text("slot." + (last ? go : NAMES[slot])));
+        for (int slot = 0; slot < NAMES.length; slot++) {
+            if (NAMES[slot] == null) continue;
+            boolean first = slot == 0;
+            int id = !first ? ITEMS[slot][0] : go.equals("stop") ? ItemID.CLOCK : go.equals("turn") ? ItemID.ARROW : ItemID.EMERALD;
+            Item item = Item.get(id, ITEMS[slot][1], 1);
+            item.setCustomName(plugin.text("slot." + (first ? go : NAMES[slot])));
             var packet = new InventorySlotPacket();
             packet.inventoryId = ContainerIds.INVENTORY;
             packet.slot = slot;

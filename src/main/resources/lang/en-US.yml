@@ -82,7 +82,7 @@ status:
   halted: "§cHalted"
 desk:
   stopped: "Stopped on the way (doors stay shut, no getting up). To go on: slot 3 (N), then power.\nTo open the doors: stop at the next place."
-  keys: "§fHotbar:\n§c1§r emergency  §e2§r brake\n§f3§r coast (N)  §a4§r power\n§b5§r left doors  §b6§r right doors\n§d7§r desk  §a8§r go / stop / turn"
+  keys: "§fHotbar:\n§a1§r go / stop / turn\n§e2§r brake  §f3§r coast (N)  §a4§r power\n§b5§r left doors  §b6§r right doors\n§d7§r desk  §c9§r emergency brake"
   emergency: "Emergency brake"
   back: "Back to a stopping place"
   turn: "Change ends"
@@ -97,7 +97,7 @@ desk:
   right: "Open right doors"
   both: "Open both"
   close: "Close doors"
-  seated: "§aDriving seat: sneak for the desk; get up from there.\n§aHotbar: 1 emergency, 2 brake, 3 coast (N), 4 power, 5 left doors, 6 right doors, 7 desk, 8 go/stop."
+  seated: "§aDriving seat: sneak for the desk; get up from there.\n§aHotbar: 1 go/stop, 2 brake, 3 coast (N), 4 power, 5 left doors, 6 right doors, 7 desk, 9 emergency."
 car:
   FULL: "§cToo many sets of cars (max-car-sets in config.yml)."
   NO_BACK: "§cNo stopping place behind."
@@ -106,7 +106,7 @@ car:
   END: "§eNo track ahead: change ends at the desk."
   TURNED: "§aChanged ends."
   keepSeatedAdmin: "§eStay seated. (You are not driving; /train car stop stops it.)"
-  drive: "§aHotbar: 1 emergency, 2 brake, 3 coast (N), 4 power, 5 left doors, 6 right doors, 7 desk, 8 go/stop."
+  drive: "§aHotbar: 1 go/stop, 2 brake, 3 coast (N), 4 power, 5 left doors, 6 right doors, 7 desk, 9 emergency."
   MOVING: "§cThe train is moving."
   NOT_SHELL: "§cOnly cars made by /train car show drive."
   NO_SEAT: "§cNot enough seats to depart."
