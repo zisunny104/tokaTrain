@@ -100,7 +100,7 @@ final class StandingCar implements Listener {
     private static final String[] DESK = {"left", "right", "both", "close", "depart", "leave", "turn"}, RUNNING = {"emergency", "stop", "keep"},
             HALTED = {"depart", "back", "leave"};
     /** Hotbar slots, counted from 0: the lever has emergency, brake, coasting and power, then come the other things. */
-    private static final int BRAKE = 1, NEUTRAL = 2, POWER = 3, LEFT_DOORS = 4, RIGHT_DOORS = 5, DESK_SLOT = 6;
+    private static final int BRAKE = 1, NEUTRAL = 2, POWER = 3, LEFT_DOORS = 4, RIGHT_DOORS = 5, DESK_SLOT = 6, GO_SLOT = 7;
     /** Who each desk form that is open belongs to. */
     private final Map<Integer, Desk> desks = new HashMap<>();
 
@@ -919,13 +919,13 @@ final class StandingCar implements Listener {
         }
     }
 
-    /** The hotbar is the driver's desk: slot 1 emergency, 2 brake, 3 coasting, 4 power, 5-6 doors, 7 the window. */
+    /** The hotbar is the driver's desk: slot 1 emergency, 2 brake, 3 coasting, 4 power, 5-6 doors, 7 the window, 8 go or stop. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onLever(cn.nukkit.event.player.PlayerItemHeldEvent event) {
         if (!(event.getPlayer().riding instanceof CarSeat seat) || seat.car != this || !seat.driver) return;
         int slot = event.getSlot();
         plugin.hotbar().showSoon(event.getPlayer());
-        if (slot > DESK_SLOT) return;
+        if (slot > GO_SLOT) return;
         if (slot >= LEFT_DOORS) {
             // Only where the selection stays: scrolling past does nothing.
             Player player = event.getPlayer();
@@ -948,10 +948,26 @@ final class StandingCar implements Listener {
             desk(player);
             return;
         }
+        if (slot == GO_SLOT) {
+            Result done = switch (goAction()) {
+                case "stop" -> brake();
+                case "turn" -> turn();
+                default -> depart();
+            };
+            plugin.hint(player, "car." + done.name());
+            return;
+        }
         // Left and right as the driver sees them, as on the desk. Bit 2 of the open doors is the left side.
         int side = slot == LEFT_DOORS ? 1 : -1;
         Result result = doors(side, (open & (slot == LEFT_DOORS ? 2 : 1)) == 0);
         if (result != Result.OK) plugin.hint(player, "car." + result.name());
+    }
+
+    /** What the one button for going and stopping does now: depart, stop, or turn round at the end of the line. */
+    String goAction() {
+        if (held()) return "stop";
+        Level level = level();
+        return drive == null && level != null && !trackAhead(level) ? "turn" : "depart";
     }
 
     private void keepHands(Player player, cn.nukkit.event.Cancellable event) {
