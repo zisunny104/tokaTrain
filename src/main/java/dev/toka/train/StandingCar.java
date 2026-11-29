@@ -933,9 +933,19 @@ final class StandingCar implements Listener {
             plugin.getServer().getScheduler().scheduleDelayedTask(plugin, () -> use(player, seat, slot), 6);
             return;
         }
+        if (slot == EMERGENCY_SLOT) {
+            // Also only where the selection stays: the wheel goes round from the first slot to the last.
+            Player player = event.getPlayer();
+            plugin.getServer().getScheduler().scheduleDelayedTask(plugin, () -> {
+                if (!player.isOnline() || player.riding != seat || player.getInventory().getHeldItemIndex() != slot) return;
+                seat.emergency = true;
+                seat.notch = 0;
+                status();
+            }, 6);
+            return;
+        }
         // An emergency brake stays on until the lever is back at coasting, so that scrolling past it does not release it.
-        if (slot == EMERGENCY_SLOT) seat.emergency = true;
-        else if (slot == NEUTRAL) seat.emergency = false;
+        if (slot == NEUTRAL) seat.emergency = false;
         seat.notch = slot == BRAKE ? -2 : slot == POWER ? 2 : 0;
         status();
     }
