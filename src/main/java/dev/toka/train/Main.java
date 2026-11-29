@@ -68,6 +68,13 @@ public final class Main extends PluginBase {
         sender.sendMessage(messages.text(key, args));
     }
 
+    /** A passing word to somebody aboard, above the hotbar: the chat would fill up with these. */
+    void hint(Player player, String key) {
+        String text = messages.text(key);
+        // Longer ones stay longer.
+        player.sendActionBar(text, 5, Math.max(40, Math.min(160, text.length() * 2)), 10);
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         String action = args.length == 0 ? "help" : args[0].toLowerCase(Locale.ROOT);

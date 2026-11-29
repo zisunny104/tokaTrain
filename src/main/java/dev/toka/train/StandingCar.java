@@ -535,8 +535,8 @@ final class StandingCar implements Listener {
             return;
         }
         if (drive != null && !held()) {
-            if (button == 0) plugin.tell(player, "car." + depart().name());
-            if (button == 1) plugin.tell(player, "car." + back().name());
+            if (button == 0) plugin.hint(player, "car." + depart().name());
+            if (button == 1) plugin.hint(player, "car." + back().name());
             if (button == 2) {
                 seat.driver = false;
                 seat.dismountEntity(player);
@@ -549,9 +549,9 @@ final class StandingCar implements Listener {
                 player.getInventory().setHeldItemIndex(0);
                 seat.emergency = true;
                 seat.notch = 0;
-                plugin.tell(player, "car.emergency");
+                plugin.hint(player, "car.emergency");
             }
-            if (button == 1) plugin.tell(player, "car." + brake().name());
+            if (button == 1) plugin.hint(player, "car." + brake().name());
             return;
         }
         // Left and right as the driver sees them: the other way round from the heading.
@@ -560,12 +560,12 @@ final class StandingCar implements Listener {
             case 1 -> doors(-1, true);
             case 2 -> doors(0, true);
             case 3 -> doors(0, false);
-            case 4 -> plugin.tell(player, "car." + depart().name());
+            case 4 -> plugin.hint(player, "car." + depart().name());
             case 5 -> {
                 seat.driver = false;
                 seat.dismountEntity(player);
             }
-            case 6 -> plugin.tell(player, "car." + turn().name());
+            case 6 -> plugin.hint(player, "car." + turn().name());
             default -> { }
         }
     }
@@ -618,7 +618,7 @@ final class StandingCar implements Listener {
         keysSeen = false;
         plugin.getLogger().info("train departs, " + riders.size() + " aboard, " + (drive.manual ? "driven" : "by itself")
                 + ", " + (drive.path.size() - length) + " rails ahead read; " + drive.ahead());
-        if (drive.manual) plugin.tell(driver().player(), "car.drive");
+        if (drive.manual) plugin.hint(driver().player(), "car.drive");
         write();
         running = plugin.getServer().getScheduler().scheduleRepeatingTask(plugin, this::move, 1);
         status();
@@ -773,7 +773,7 @@ final class StandingCar implements Listener {
             Track.Pos bench = cellPos(heading.dx * along + right.dx * across, 1, heading.dz * along + right.dz * across);
             carry(rider.seat(), bench.x() + 0.5, bench.y(), bench.z() + 0.5, yaw(heading.opposite()));
             rider.seat().aisle = new Vector3(bench.x() - right.dx * across + 0.5, bench.y(), bench.z() - right.dz * across + 0.5);
-            plugin.tell(rider.player(), "car.arrived");
+            plugin.hint(rider.player(), "car.arrived");
             if (rider.seat().driver) neutral(rider);
         }
         riders.clear();
@@ -810,7 +810,7 @@ final class StandingCar implements Listener {
     }
 
     private void tellRiders(String key) {
-        for (Rider rider : riders) plugin.tell(rider.player(), key);
+        for (Rider rider : riders) plugin.hint(rider.player(), key);
         status();
     }
 
@@ -826,7 +826,7 @@ final class StandingCar implements Listener {
         if (now - seat.answered < (seat.driver ? 20 : 100)) return;
         seat.answered = now;
         if (seat.driver) desk(player);
-        else plugin.tell(player, player.hasPermission("tokatrain.admin") ? "car.keepSeatedAdmin" : "car.keepSeated");
+        else plugin.hint(player, player.hasPermission("tokatrain.admin") ? "car.keepSeatedAdmin" : "car.keepSeated");
     }
 
     private void clickDoor(int side) {
@@ -876,7 +876,7 @@ final class StandingCar implements Listener {
         seat.scheduleUpdate();
         if (driver) {
             player.getInventory().setHeldItemIndex(NEUTRAL);
-            plugin.tell(player, "desk.seated");
+            plugin.hint(player, "desk.seated");
             // From the chair the desk cannot be aimed at: it comes up by itself, and again on sneaking.
             plugin.getServer().getScheduler().scheduleDelayedTask(plugin, () -> {
                 if (player.isOnline() && player.riding == seat) desk(player);
@@ -914,13 +914,13 @@ final class StandingCar implements Listener {
         // Left and right as the driver sees them, as on the desk. Bit 2 of the open doors is the left side.
         int side = slot == LEFT_DOORS ? 1 : -1;
         Result result = doors(side, (open & (slot == LEFT_DOORS ? 2 : 1)) == 0);
-        if (result != Result.OK) plugin.tell(player, "car." + result.name());
+        if (result != Result.OK) plugin.hint(player, "car." + result.name());
     }
 
     private void keepHands(Player player, cn.nukkit.event.Cancellable event) {
         if (!(player.riding instanceof CarSeat)) return;
         event.setCancelled();
-        plugin.tell(player, "car.noBuild");
+        plugin.hint(player, "car.noBuild");
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
