@@ -12,7 +12,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 PACK = Path(__file__).resolve().parent.parent / 'src/main/resources/assets/resource_pack'
-VERSION = [0, 7, 0]
+VERSION = [0, 8, 0]
 
 COLOURS = {
     'body': (214, 218, 222), 'stripe': (36, 84, 160), 'roof': (66, 70, 78), 'door': (224, 122, 40),
@@ -141,8 +141,13 @@ def cover(lamp='light'):
     box('inside', -9, 9, 30, 33, -102, -100.5)
     both('inside', 6, 9, 18, 30, -102, -100.5)
     # lamps on the end wall: white at the front of the set, red at its back
-    both(lamp, 14, 19, 3, 8, -96.6, -96)
-    both(lamp, 14, 19, 34.5, 38, -96.6, -96)
+    for y0, y1 in ((3, 8), (34.5, 38)):
+        # a rim standing proud of the end wall, the lamp lying deep inside it
+        both('frame', 12.5, 20.5, y1, y1 + 1.5, -98, -96)
+        both('frame', 12.5, 20.5, y0 - 1.5, y0, -98, -96)
+        both('frame', 12.5, 14, y0, y1, -98, -96)
+        both('frame', 19, 20.5, y0, y1, -98, -96)
+        both(lamp, 14, 19, y0, y1, -96.4, -96)
 
 
 GEOMETRIES = {'closed': lambda: car(), 'left': lambda: car(open_left=True), 'right': lambda: car(open_right=True),
