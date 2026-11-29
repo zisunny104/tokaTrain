@@ -75,8 +75,10 @@ final class Train {
 
     /** False when the train is finished and has to be removed. */
     boolean tick(double speed, List<Train> others) {
-        carts.removeIf(cart -> cart.closed);
-        if (carts.isEmpty()) return false;
+        // A hit does nothing while anyone is aboard.
+        if (ridden()) carts.forEach(cart -> cart.broken = false);
+        // One car gone takes the whole train with it.
+        if (carts.isEmpty() || carts.stream().anyMatch(cart -> cart.closed || cart.broken)) return false;
         if (waiting > 0) {
             waiting--;
             return true;

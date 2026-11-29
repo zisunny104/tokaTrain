@@ -54,7 +54,11 @@ public class TrackTest {
     @Test public void signText() {
         assertEquals(Track.Side.NORTH, Signs.side("北"));
         assertNull(Signs.side(""));
-        assertEquals(3, Signs.cars("3 節"));
-        assertEquals(1, Signs.cars(""));
+        assertEquals(new Signs.Code(3, null, ""), Signs.Code.parse("3"));
+        assertEquals(new Signs.Code(3, Track.Side.NORTH, ""), Signs.Code.parse("3,北"));
+        assertEquals(new Signs.Code(2, null, "loop"), Signs.Code.parse("2，loop"));
+        assertNull(Signs.Code.parse("loop"));
+        assertEquals(new Signs.Code(3, null, "loop"), Signs.Code.parse("3,,loop"));
+        assertEquals(new Signs.Code(3, Track.Side.WEST, "loop"), Signs.Code.parse("3,西,loop"));
     }
 }

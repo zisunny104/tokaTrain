@@ -16,6 +16,9 @@ public class TrainCart extends EntityMinecartEmpty {
     /** Who has paid on this train; the cars of one train share it. */
     java.util.Set<java.util.UUID> paid = new java.util.HashSet<>();
 
+    /** Set when an administrator hits a car; the train then goes as a whole. */
+    boolean broken;
+
     public TrainCart(FullChunk chunk, CompoundTag nbt) {
         super(chunk, nbt);
     }
@@ -39,6 +42,8 @@ public class TrainCart extends EntityMinecartEmpty {
 
     @Override
     public boolean attack(EntityDamageEvent source) {
+        if (source instanceof cn.nukkit.event.entity.EntityDamageByEntityEvent hit && hit.getDamager() instanceof Player player
+                && player.hasPermission("tokatrain.admin")) broken = true;
         return false;
     }
 

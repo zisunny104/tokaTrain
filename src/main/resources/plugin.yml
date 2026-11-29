@@ -1,9 +1,9 @@
 name: tokaTrain
 main: dev.toka.train.Main
-version: "0.1.0"
+version: "0.1.1"
 api: ["1.0.4"]
 load: POSTWORLD
-softdepend: [tokaEconomy]
+softdepend: [tokaEconomy, tokaSigns]
 commands:
   train:
     description: 礦車列車
@@ -14,9 +14,6 @@ permissions:
   tokatrain.use:
     description: 用告示牌呼叫礦車、查看路線
     default: true
-  tokatrain.sign:
-    description: 建立與綁定呼叫告示牌
-    default: op
   tokatrain.free:
     description: 搭車免車資
     default: false

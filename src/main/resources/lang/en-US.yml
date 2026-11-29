@@ -4,7 +4,7 @@ help:
     - "§7Right click a §f[train] §7sign to call a train; sneak to leave."
     - "§e/train list §7- §bRoutes and running trains"
   admin:
-    - "§7Sign: line 1 [train], line 2 cars, line 3 comes from (north south east west, empty = appears), line 4 route (optional)"
+    - "§7Sign: line 1 train, line 2 cars, line 3 side (optional), line 4 route (optional)"
     - "§e/train bind §7- §bStand on a rail, then right click a sign to set where it stops"
     - "§e/train record start <name> [free] §7- §bWalk the route to record it (free = no rails)"
     - "§e/train record stop <seconds> §7- §bMark a station here"
@@ -18,8 +18,8 @@ cmd:
   playerOnly: "§cUse this command in the game."
   usage: "§cWrong usage, see /train help."
 sign:
+  noService: "§ctokaSigns is not there, call signs do not work."
   noPermission: "§cYou may not use this sign."
-  made: "§aTrain sign made, ${0} cars."
   bindNow: "§eRight click the train sign to bind."
   bound: "§aThe sign stops trains at ${0} ${1} ${2}"
 result:
@@ -52,3 +52,14 @@ fare:
   paid: "§aCity pass charged ${0} ${1}, balance ${2}."
   refused: "§cThe fare is ${0} ${1} and you do not have enough."
   unavailable: "§cThe fare cannot be taken now, try later."
+face:
+  title: "§1[Train]"
+  cars: "§0${0} cars"
+  from: "§0From ${0}"
+  route: "§0Route ${0}"
+  here: "§0Departs here"
+  fare: "§2Fare ${0}"
+  NORTH: "north"
+  SOUTH: "south"
+  WEST: "west"
+  EAST: "east"

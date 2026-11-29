@@ -25,6 +25,7 @@ public final class Main extends PluginBase {
         signs = new Signs(this);
         recorder = new Recorder(this);
         getServer().getPluginManager().registerEvents(signs, this);
+        if (!signs.register()) getLogger().warning(messages.text("sign.noService"));
         getServer().getPluginManager().registerEvents(new Fares(this), this);
         getServer().getScheduler().scheduleRepeatingTask(this, trains::tick, 1);
         getServer().getScheduler().scheduleRepeatingTask(this, recorder::tick, 4);
@@ -32,7 +33,12 @@ public final class Main extends PluginBase {
 
     @Override
     public void onDisable() {
+        if (signs != null) signs.unregister();
         if (trains != null) trains.clear();
+    }
+
+    String text(String key, Object... args) {
+        return messages.text(key, args);
     }
 
     String language() {
