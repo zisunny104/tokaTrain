@@ -10,7 +10,11 @@
     "default": "textures/entity/toka_car"
    },
    "geometry": {
-    "default": "geometry.toka_car"
+    "closed": "geometry.toka_car_closed",
+    "left": "geometry.toka_car_left",
+    "right": "geometry.toka_car_right",
+    "both": "geometry.toka_car_both",
+    "cover": "geometry.toka_car_cover"
    },
    "render_controllers": [
     "controller.render.toka_car"

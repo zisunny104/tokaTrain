@@ -13,7 +13,7 @@ help:
     - "§e/train schedule <route> <seconds|off> [cars] §7- §bTimetable"
     - "§e/train delete <route> §7- §bDelete a route"
     - "§e/train car place [n]|open left|right|both|close|remove §7- §bTrial cars (face along the rail; place [cars])"
-    - "§e/train car model|unmodel §7- §bSample of the car as an entity"
+    - "§e/train car show [n] §7- §bCars drawn as entities (walkable; doors and remove as above)"
     - "§e/train clear|reload §7- §bRemove all trains / read again"
 cmd:
   noPermission: "§cYou do not have permission."
@@ -74,8 +74,5 @@ car:
   NO_STRAIGHT: "§cNeeds 13 blocks of straight rail ahead of your feet."
   NOT_FREE: "§cClear a space 3 wide and 3 high above the rail."
   NOT_LOADED: "§cThe chunks of the car are not loaded."
+  NO_ENTITY: "§cThe entity is not registered; restart the server."
   SHORT_STATION: "§ePlaced; the station is shorter than the set (13 per car)."
-model:
-  shown: "§aSample shown. If invisible, rejoin and accept the resource pack."
-  removed: "§aRemoved {0} samples."
-  restart: "§cThe entity is not registered; restart the server."

@@ -23,15 +23,18 @@ import java.util.Map;
  * Where the cars stand and which rails they took is written down before the first block is set, to put everything back.
  */
 final class StandingCar implements Listener {
-    enum Result { OK, EXISTS, NONE, NO_STRAIGHT, NOT_FREE, NOT_LOADED, SHORT_STATION }
+    enum Result { OK, EXISTS, NONE, NO_STRAIGHT, NOT_FREE, NOT_LOADED, SHORT_STATION, NO_ENTITY }
 
     private record Rail(int id, int data) {}
 
-    private record Place(String world, Track.Pos origin, Track.Side heading, int cars) {}
+    private record Place(String world, Track.Pos origin, Track.Side heading, int cars, boolean shell) {}
 
     private final Main plugin;
     private final File file;
     private Place place;
+    /** Open doors: 1 the left ones, 2 the right ones. */
+    private int open;
+    private final java.util.List<CarModel> skins = new java.util.ArrayList<>();
     /** The blocks of the standing car by position. */
     private final Map<Track.Pos, CarLayout.Cell> cells = new HashMap<>();
     /** The rails the floor stands in for, to be put back. */
@@ -46,7 +49,8 @@ final class StandingCar implements Listener {
         // Cars written down without a format stood one block higher.
         int y = config.getInt("y") + (config.getInt("format", 1) < 2 ? 1 : 0);
         remember(new Place(config.getString("world"), new Track.Pos(config.getInt("x"), y, config.getInt("z")),
-                Track.Side.valueOf(config.getString("heading")), config.getInt("cars", 1)));
+                Track.Side.valueOf(config.getString("heading")), config.getInt("cars", 1), config.getBoolean("shell", false)));
+        open = config.getInt("doors", 0);
         for (String text : config.getStringList("kept")) cells.remove(position(text.split(",")));
         for (String text : config.getStringList("rails")) {
             String[] part = text.split(",");
@@ -68,7 +72,9 @@ final class StandingCar implements Listener {
         taken.clear();
         if (next == null) return;
         for (CarLayout.Cell cell : CarLayout.cells(next.heading(), next.cars()))
-            cells.put(new Track.Pos(next.origin().x() + cell.x(), next.origin().y() + cell.y(), next.origin().z() + cell.z()), cell);
+            // Under an entity the same places are filled, with blocks that cannot be seen.
+            cells.put(new Track.Pos(next.origin().x() + cell.x(), next.origin().y() + cell.y(), next.origin().z() + cell.z()),
+                    next.shell() && cell.id() != 0 ? new CarLayout.Cell(cell.x(), cell.y(), cell.z(), Block.BARRIER, 0, cell.side()) : cell);
     }
 
     private void write() {
@@ -82,6 +88,8 @@ final class StandingCar implements Listener {
             all.put("heading", place.heading().name());
             all.put("cars", place.cars());
             all.put("format", 2);
+            all.put("shell", place.shell());
+            all.put("doors", open);
             all.put("kept", CarLayout.cells(place.heading(), place.cars()).stream()
                     .map(c -> new Track.Pos(place.origin().x() + c.x(), place.origin().y() + c.y(), place.origin().z() + c.z()))
                     .filter(pos -> !cells.containsKey(pos)).map(StandingCar::text).toList());
@@ -105,8 +113,9 @@ final class StandingCar implements Listener {
      * powered rails and stations are on, else starting at the player's feet. A station shorter than the set does not
      * stop it; SHORT_STATION says the cars were placed and reach past it.
      */
-    Result place(Player player, int cars) {
+    Result place(Player player, int cars, boolean shell) {
         if (place != null) return Result.EXISTS;
+        if (shell && !CarModel.registered()) return Result.NO_ENTITY;
         Level level = player.getLevel();
         Track.Side heading = Signs.facing(player.getYaw());
         var origin = new Track.Pos(player.getFloorX(), player.getFloorY(), player.getFloorZ());
@@ -126,7 +135,8 @@ final class StandingCar implements Listener {
             int shape = rails.shape(origin.x() + heading.dx * along, origin.y(), origin.z() + heading.dz * along);
             if (shape != straight) return Result.NO_STRAIGHT;
         }
-        remember(new Place(level.getFolderName(), origin, heading, cars));
+        remember(new Place(level.getFolderName(), origin, heading, cars, shell));
+        open = 0;
         Result blocked = !loaded(level, cells.keySet()) ? Result.NOT_LOADED : survey(level, origin, heading);
         if (blocked != null) {
             remember(null);
@@ -139,6 +149,7 @@ final class StandingCar implements Listener {
         // Whoever stood on a rail that is now floor is lifted onto it.
         for (Player other : level.getPlayers().values())
             if (taken.containsKey(new Track.Pos(other.getFloorX(), other.getFloorY(), other.getFloorZ()))) other.teleport(other.add(0, 1, 0));
+        refresh();
         return !station.isEmpty() && station.size() < length ? Result.SHORT_STATION : Result.OK;
     }
 
@@ -179,6 +190,11 @@ final class StandingCar implements Listener {
             if (open && now == cell.id()) level.setBlock(at(pos), Block.get(Block.AIR), true, false);
             if (!open && now == Block.AIR) level.setBlock(at(pos), Block.get(cell.id(), cell.data()), true, false);
         });
+        int bits = side < 0 ? 1 : side > 0 ? 2 : 3;
+        this.open = open ? this.open | bits : this.open & ~bits;
+        write();
+        skins.forEach(CarModel::close);
+        refresh();
         return Result.OK;
     }
 
@@ -198,7 +214,55 @@ final class StandingCar implements Listener {
         });
         remember(null);
         write();
+        hide();
         return Result.OK;
+    }
+
+    private static float yaw(Track.Side side) {
+        return switch (side) {
+            case SOUTH -> 0;
+            case WEST -> 90;
+            case NORTH -> 180;
+            case EAST -> 270;
+        };
+    }
+
+    /**
+     * Puts the entities on cars that have them and are missing theirs, after a restart or once the chunk is loaded
+     * again: one in the middle of each car, and a cover on each outer end of the set.
+     */
+    void refresh() {
+        Level level = level();
+        if (level == null || !place.shell() || !CarModel.registered()) return;
+        if (!skins.isEmpty() && skins.stream().noneMatch(skin -> skin.closed)) return;
+        hide();
+        Track.Side heading = place.heading();
+        for (int i = 0; i < place.cars(); i++) {
+            int middle = i * CarLayout.LENGTH + CarLayout.LENGTH / 2;
+            var position = new Vector3(place.origin().x() + heading.dx * middle + 0.5, place.origin().y() + 1,
+                    place.origin().z() + heading.dz * middle + 0.5);
+            if (level.getChunkIfLoaded(position.getFloorX() >> 4, position.getFloorZ() >> 4) == null) continue;
+            skin(level, position, yaw(heading), open);
+            if (i == 0) skin(level, position, yaw(heading.opposite()), CarModel.COVER);
+            if (i == place.cars() - 1) skin(level, position, yaw(heading), CarModel.COVER);
+        }
+    }
+
+    private void skin(Level level, Vector3 position, float yaw, int variant) {
+        var chunk = level.getChunk(position.getFloorX() >> 4, position.getFloorZ() >> 4, false);
+        var skin = new CarModel(chunk, cn.nukkit.entity.Entity.getDefaultNBT(position));
+        skin.setRotation(yaw, 0);
+        skin.shape(variant);
+        skin.spawnToAll();
+        skins.add(skin);
+    }
+
+    /** Takes the entities away; the blocks stay. */
+    void hide() {
+        skins.forEach(skin -> {
+            if (!skin.closed) skin.close();
+        });
+        skins.clear();
     }
 
     private boolean part(Block block) {

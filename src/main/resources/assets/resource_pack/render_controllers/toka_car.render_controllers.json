@@ -2,7 +2,18 @@
  "format_version": "1.8.0",
  "render_controllers": {
   "controller.render.toka_car": {
-   "geometry": "Geometry.default",
+   "arrays": {
+    "geometries": {
+     "Array.shape": [
+      "Geometry.closed",
+      "Geometry.left",
+      "Geometry.right",
+      "Geometry.both",
+      "Geometry.cover"
+     ]
+    }
+   },
+   "geometry": "Array.shape[query.variant]",
    "materials": [
     {
      "*": "Material.default"

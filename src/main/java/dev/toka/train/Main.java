@@ -17,8 +17,6 @@ public final class Main extends PluginBase {
     private Recorder recorder;
     private StandingCar car;
 
-    private final java.util.List<CarModel> models = new java.util.ArrayList<>();
-
     @Override
     public void onLoad() {
         CarModel.register();
@@ -38,6 +36,7 @@ public final class Main extends PluginBase {
         if (!signs.register()) getLogger().warning(messages.text("sign.noService"));
         getServer().getPluginManager().registerEvents(new Fares(this), this);
         getServer().getScheduler().scheduleRepeatingTask(this, trains::tick, 1);
+        getServer().getScheduler().scheduleRepeatingTask(this, car::refresh, 20);
         getServer().getScheduler().scheduleRepeatingTask(this, recorder::tick, 4);
         getServer().getScheduler().scheduleRepeatingTask(this, signs::poll, 5);
     }
@@ -46,7 +45,7 @@ public final class Main extends PluginBase {
     public void onDisable() {
         if (signs != null) signs.unregister();
         if (trains != null) trains.clear();
-        clearModels();
+        if (car != null) car.hide();
     }
 
     String text(String key, Object... args) {
@@ -114,11 +113,11 @@ public final class Main extends PluginBase {
         return true;
     }
 
-    /** /train car place [cars]|remove|open left|right|both|close: the standing cars being tried out. */
+    /** /train car place|show [cars]|remove|open left|right|both|close: the standing cars being tried out. */
     private void car(CommandSender sender, String[] args) {
         StandingCar.Result result;
         switch (args[1].toLowerCase(Locale.ROOT)) {
-            case "place" -> {
+            case "place", "show" -> {
                 if (!(sender instanceof Player player)) {
                     tell(sender, "cmd.playerOnly");
                     return;
@@ -128,17 +127,9 @@ public final class Main extends PluginBase {
                     tell(sender, "cmd.usage");
                     return;
                 }
-                result = car.place(player, cars);
+                result = car.place(player, cars, args[1].equalsIgnoreCase("show"));
             }
             case "remove" -> result = car.remove();
-            case "model" -> {
-                model(sender);
-                return;
-            }
-            case "unmodel" -> {
-                tell(sender, "model.removed", clearModels());
-                return;
-            }
             case "close" -> result = car.doors(0, false);
             case "open" -> {
                 String side = args[2].toLowerCase(Locale.ROOT);
@@ -154,35 +145,6 @@ public final class Main extends PluginBase {
             }
         }
         tell(sender, "car." + result.name());
-    }
-
-    /** Shows a sample of the car as an entity where the player stands, along the way they look. */
-    private void model(CommandSender sender) {
-        if (!(sender instanceof Player player)) {
-            tell(sender, "cmd.playerOnly");
-            return;
-        }
-        if (!CarModel.registered()) {
-            tell(sender, "model.restart");
-            return;
-        }
-        Track.Side heading = Signs.facing(player.getYaw());
-        // The floor of the car is one block above what the player stands on, or above the rail.
-        var position = new cn.nukkit.math.Vector3(player.getFloorX() + 0.5, player.getFloorY() + 1, player.getFloorZ() + 0.5);
-        var chunk = player.getLevel().getChunk(player.getFloorX() >> 4, player.getFloorZ() >> 4, false);
-        var nbt = cn.nukkit.entity.Entity.getDefaultNBT(position);
-        var model = new CarModel(chunk, nbt);
-        model.setRotation(heading.dz != 0 ? 0 : 90, 0);
-        model.spawnToAll();
-        models.add(model);
-        tell(sender, "model.shown");
-    }
-
-    private int clearModels() {
-        int count = models.size();
-        models.forEach(CarModel::close);
-        models.clear();
-        return count;
     }
 
     private void bind(CommandSender sender) {

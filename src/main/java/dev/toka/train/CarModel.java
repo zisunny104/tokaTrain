@@ -4,16 +4,19 @@ import cn.nukkit.entity.Entity;
 import cn.nukkit.entity.custom.CustomEntity;
 import cn.nukkit.entity.custom.EntityDefinition;
 import cn.nukkit.entity.custom.EntityManager;
+import cn.nukkit.entity.data.IntEntityData;
 import cn.nukkit.event.entity.EntityDamageEvent;
 import cn.nukkit.level.format.FullChunk;
 import cn.nukkit.nbt.tag.CompoundTag;
 
 /**
- * The car as one custom entity drawn by the resource pack in the jar. A sample to look at: it does not move, carries
- * nobody and is never written to the world.
+ * The look of a car: one custom entity drawn by the resource pack in the jar. It carries nobody and is never written to
+ * the world; what can be walked on are the blocks set under it.
  */
 public class CarModel extends Entity implements CustomEntity {
     static final String IDENTIFIER = "toka:car";
+    /** The geometries after the door states 0 (shut), 1 (left open), 2 (right open) and 3 (both). */
+    static final int COVER = 4;
     private static EntityDefinition definition;
 
     public CarModel(FullChunk chunk, CompoundTag nbt) {
@@ -39,6 +42,10 @@ public class CarModel extends Entity implements CustomEntity {
 
     static boolean registered() {
         return definition != null;
+    }
+
+    void shape(int variant) {
+        setDataProperty(new IntEntityData(DATA_VARIANT, variant));
     }
 
     @Override

@@ -1,7 +1,9 @@
 """Writes the resource pack of the car (assets/resource_pack): model, texture and client entity. Run from anywhere.
 
 Units are 1/16 block. x is across (the car is 48 wide), y is up from the floor one walks on, z is along the car
-(a body of 176 and a connection of 16 at each end). With "--preview file.png" a rough picture is drawn as well.
+(a body of 176 and a connection of 16 at each end). The front is toward -z and the right toward -x, as in every Bedrock
+model. One geometry for each state of the doors, and one for the cover on the two ends of a set.
+With "--preview file.png" a rough picture is drawn as well.
 """
 import json
 import sys
@@ -10,7 +12,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 PACK = Path(__file__).resolve().parent.parent / 'src/main/resources/assets/resource_pack'
-VERSION = [0, 1, 0]
+VERSION = [0, 2, 0]
 
 COLOURS = {
     'body': (214, 218, 222), 'stripe': (36, 84, 160), 'roof': (66, 70, 78), 'door': (224, 122, 40),
@@ -51,20 +53,26 @@ def wall(z0, z1, windows):
     both('pole', 12, 13, 0, 40, z1 - 2, z1 - 1)
 
 
-def doors(z0):
-    """A doorway of two blocks with two sliding leaves, shut."""
+def doors(z0, open_right, open_left):
+    """A doorway of two blocks with two sliding leaves; open ones stand inside the wall beside the doorway."""
     both('body', 22, 24, 36, 40, z0, z0 + 32)
-    for leaf in (z0, z0 + 16):
-        both('door', 22, 23, 0, 15, leaf, leaf + 16)
-        both('door', 22, 23, 31, 36, leaf, leaf + 16)
-        both('door', 22, 23, 15, 31, leaf, leaf + 4)
-        both('door', 22, 23, 15, 31, leaf + 12, leaf + 16)
-    both('frame', 22.5, 23.5, 0, 36, z0 + 15.5, z0 + 16.5)
+    for sign, is_open in ((-1, open_right), (1, open_left)):
+        for leaf, away in ((z0, -16), (z0 + 16, 16)):
+            z = leaf + (away if is_open else 0)
+            x0, x1 = sorted((sign * 21.4, sign * 22)) if is_open else sorted((sign * 22, sign * 23))
+            box('door', x0, x1, 0, 15, z, z + 16)
+            box('door', x0, x1, 31, 36, z, z + 16)
+            box('door', x0, x1, 15, 31, z, z + 4)
+            box('door', x0, x1, 15, 31, z + 12, z + 16)
+        if not is_open:
+            x0, x1 = sorted((sign * 22.5, sign * 23.5))
+            box('frame', x0, x1, 0, 36, z0 + 15.5, z0 + 16.5)
 
 
-def model():
+def car(open_right=False, open_left=False):
+    cubes.clear()
     box('floor', -24, 24, -4, 0, -88, 88)
-    box('frame', -21, 21, -9, -4, -86, 86)
+    box('frame', -21, 21, -9, -4, -92, 92)
     for centre in (-64, 64):
         box('frame', -17, 17, -13, -9, centre - 16, centre + 16)
         for axle in (centre - 9, centre + 9):
@@ -72,20 +80,43 @@ def model():
     wall(-88, -56, 2)
     wall(-24, 24, 3)
     wall(56, 88, 2)
-    doors(-56)
-    doors(24)
-    box('roof', -24, 24, 40, 44, -88, 88)
-    box('roof', -19, 19, 44, 47, -86, 86)
-    box('roof', -12, 12, 47, 49, -60, 60)
+    doors(-56, open_right, open_left)
+    doors(24, open_right, open_left)
+    box('roof', -24, 24, 40, 44, -96, 96)
+    box('roof', -20, 20, 44, 47, -92, 92)
+    box('roof', -13, 13, 47, 49, -64, 64)
     box('light', -3, 3, 39.5, 40, -80, 80)
     for end in (-1, 1):
         inner, outer = sorted((end * 86, end * 88))
-        both('inside', 8, 22, 0, 40, inner, outer)
+        both('inside', 8, 14, 0, 40, inner, outer)
         box('inside', -8, 8, 32, 40, inner, outer)
-        near, far = sorted((end * 88, end * 104))
-        box('floor', -10, 10, -4, 0, near, far)
-        both('bellows', 10, 13, -4, 36, near, far)
-        box('bellows', -10, 10, 33, 36, near, far)
+        # the shell wraps on past the saloon, as thick as a doorframe
+        near, far = sorted((end * 88, end * 96))
+        box('floor', -14, 14, -4, 0, near, far)
+        both('body', 14, 24, -4, 40, near, far)
+        box('body', -14, 14, 33, 40, near, far)
+        # the connection itself is nearly as wide as the car, so it does not stand out
+        near, far = sorted((end * 96, end * 104))
+        box('floor', -20, 20, -4, 0, near, far)
+        both('bellows', 20, 22.5, -4, 40, near, far)
+        box('bellows', -22.5, 22.5, 38, 42, near, far)
+
+
+def cover():
+    """The nose over an outer end of the set, drawn for the front."""
+    cubes.clear()
+    both('body', 21, 24.2, -9, 40, -104.2, -86)
+    box('body', -24.2, 24.2, 40, 44.2, -104.2, -86)
+    box('roof', -20, 20, 44, 47.2, -98, -86)
+    box('body', -21, 21, -9, 40, -104.1, -100)
+    box('frame', -17, 17, 18, 35, -104.4, -104.1)
+    box('stripe', -22.2, 22.2, 10, 14, -104.4, -100)
+    both('light', 13, 18, 3, 7, -104.5, -104)
+    box('frame', -18, 18, -13, -9, -104, -90)
+
+
+GEOMETRIES = {'closed': lambda: car(), 'left': lambda: car(open_left=True), 'right': lambda: car(open_right=True),
+              'both': lambda: car(True, True), 'cover': cover}
 
 
 def uv(colour):
@@ -106,18 +137,26 @@ def pack():
         {'type': 'resources', 'uuid': 'b4c3a7d9-1e25-4a8f-8b66-0f5d9c2e7a41', 'version': VERSION}]})
     write('entity/toka_car.entity.json', {'format_version': '1.10.0', 'minecraft:client_entity': {'description': {
         'identifier': 'toka:car', 'materials': {'default': 'entity_alphatest'},
-        'textures': {'default': 'textures/entity/toka_car'}, 'geometry': {'default': 'geometry.toka_car'},
+        'textures': {'default': 'textures/entity/toka_car'},
+        'geometry': {name: 'geometry.toka_car_' + name for name in GEOMETRIES},
         'render_controllers': ['controller.render.toka_car']}}})
     write('render_controllers/toka_car.render_controllers.json', {'format_version': '1.8.0', 'render_controllers': {
-        'controller.render.toka_car': {'geometry': 'Geometry.default', 'materials': [{'*': 'Material.default'}],
-                                       'textures': ['Texture.default']}}})
+        'controller.render.toka_car': {
+            'arrays': {'geometries': {'Array.shape': ['Geometry.' + name for name in GEOMETRIES]}},
+            'geometry': 'Array.shape[query.variant]', 'materials': [{'*': 'Material.default'}],
+            'textures': ['Texture.default']}}})
     faces = ('north', 'south', 'east', 'west', 'up', 'down')
-    write('models/entity/toka_car.geo.json', {'format_version': '1.12.0', 'minecraft:geometry': [{
-        'description': {'identifier': 'geometry.toka_car', 'texture_width': 64, 'texture_height': 64,
-                        'visible_bounds_width': 16, 'visible_bounds_height': 6, 'visible_bounds_offset': [0, 1, 0]},
-        'bones': [{'name': 'car', 'pivot': [0, 0, 0], 'cubes': [
-            {'origin': list(origin), 'size': list(size), 'uv': {f: {'uv': uv(c), 'uv_size': [8, 8]} for f in faces}}
-            for c, origin, size in cubes]}]}]})
+    shapes = []
+    for name, build in GEOMETRIES.items():
+        build()
+        shapes.append({'description': {'identifier': 'geometry.toka_car_' + name, 'texture_width': 64, 'texture_height': 64,
+                                       'visible_bounds_width': 16, 'visible_bounds_height': 6,
+                                       'visible_bounds_offset': [0, 1, 0]},
+                       'bones': [{'name': 'car', 'pivot': [0, 0, 0], 'cubes': [
+                           {'origin': list(origin), 'size': list(size),
+                            'uv': {f: {'uv': uv(c), 'uv_size': [8, 8]} for f in faces}}
+                           for c, origin, size in cubes]}]})
+    write('models/entity/toka_car.geo.json', {'format_version': '1.12.0', 'minecraft:geometry': shapes})
     texture = Image.new('RGBA', (64, 64), (0, 0, 0, 0))
     draw = ImageDraw.Draw(texture)
     for i, name in enumerate(NAMES):
@@ -152,8 +191,12 @@ def preview(path):
     image.save(path)
 
 
-model()
 pack()
 if '--preview' in sys.argv:
+    # one car with the left doors open and the cover on its front
+    car(open_left=True)
+    whole = list(cubes)
+    cover()
+    cubes.extend(whole)
     preview(sys.argv[sys.argv.index('--preview') + 1])
-print(len(cubes), 'cubes')
+print(len(GEOMETRIES), 'geometries')
