@@ -58,7 +58,7 @@ final class Trains {
         return (int) Math.ceil((cars - 1) * Train.SPACING) + 1;
     }
 
-    /** A train on the rail at {@code stop}, put there at once and leaving toward {@code onward}. */
+    /** A train that comes along the rail to {@code stop} and goes on toward {@code onward}. */
     Result call(Level level, Track.Pos stop, Track.Side onward, int count) {
         if (trains.size() >= setting("max-trains", 16, 1, 64)) return Result.FULL;
         Track.Rails rails = rails(level);
@@ -68,11 +68,11 @@ final class Trains {
         int cars = Math.max(1, Math.min(maxCars(), count));
         int length = needed(cars);
         Track.Side ahead = sideToward(rails, stop, onward);
-        // The cars stand behind the stop, on the side away from where they are to go.
+        // It starts back along the rail, on the side away from where it is to go, as far as the rail and loaded chunks allow.
         Track.Side behind = null;
         for (Track.Side side : Track.Side.values())
             if (side != ahead && Track.neighbour(rails, stop, side) != null) behind = side;
-        List<Track.Pos> blocks = new ArrayList<>(behind == null ? List.of(stop) : Track.trace(rails, stop, behind, length / 2 + 1));
+        List<Track.Pos> blocks = new ArrayList<>(behind == null ? List.of(stop) : Track.trace(rails, stop, behind, setting("approach-distance", 32, 0, 128) + length));
         Collections.reverse(blocks);
         int at = blocks.size() - 1;
         List<Track.Pos> forward = Track.trace(rails, stop, ahead, length + 1);
@@ -82,14 +82,16 @@ final class Trains {
         Train train = new Train(level, null, line, blocks, rails, setting("max-length", 1000, 16, 10000), powered(level));
         // The head stops half a train past the sign, so the middle of the train is next to it.
         double middle = Math.min(line.length(), line.distanceOf(at) + (cars - 1) * Train.SPACING / 2);
-        train.stop(Math.max(middle, (cars - 1) * Train.SPACING), setting("boarding-seconds", 15, 3, 600) * 20);
+        double arrival = Math.max(middle, (cars - 1) * Train.SPACING);
+        train.stop(arrival, setting("boarding-seconds", 15, 3, 600) * 20);
+        train.destination(stop, arrival);
         return add(train, cars);
     }
 
-    /** Whether a train already stands at the rail. */
+    /** Whether a train already stands at the rail or is on its way to it. */
     private boolean waiting(Level level, Track.Pos stop) {
         var point = new Line.Point(stop.x() + 0.5, stop.y(), stop.z() + 0.5);
-        return trains.stream().anyMatch(train -> train.level == level && train.near(point, 2.5));
+        return trains.stream().anyMatch(train -> train.level == level && (train.bound(stop) || train.near(point, 2.5)));
     }
 
     /** What powered rails say to a train, or null when they are to be ignored. */

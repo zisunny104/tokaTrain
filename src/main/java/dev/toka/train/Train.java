@@ -34,6 +34,9 @@ final class Train {
     private final List<Track.Pos> blocks;
     private int extendLimit;
     private double head;
+    /** The rail a called train is coming to, and the distance its head waits at there. */
+    private Track.Pos destination;
+    private double arrival;
     private int waiting, ended, blocked, unseen;
 
     Train(Level level, String route, Line line, List<Track.Pos> blocks, Track.Rails rails, int extendLimit, Power power) {
@@ -52,6 +55,16 @@ final class Train {
 
     void stops(Map<Double, Integer> all) {
         all.forEach(this::stop);
+    }
+
+    void destination(Track.Pos pos, double distance) {
+        destination = pos;
+        arrival = distance;
+    }
+
+    /** Whether the train was called to the rail and has not left it yet. */
+    boolean bound(Track.Pos pos) {
+        return pos.equals(destination) && head <= arrival + 4;
     }
 
     /** Puts the cars on the line, the last one at its start. False when a car cannot be created. */
@@ -90,9 +103,9 @@ final class Train {
         if (ridden()) carts.forEach(cart -> cart.broken = false);
         // One car gone takes the whole train with it.
         if (carts.isEmpty() || carts.stream().anyMatch(cart -> cart.closed || cart.broken)) return false;
-        // A powered rail under the head holds the train while it has no power, and sends it off when power comes.
+        // A powered rail under the middle of the train holds it while it has no power, so the whole train pulls in first.
         if (power != null && blocks != null) {
-            int state = power.at(blocks.get(Math.min(blocks.size() - 1, line.indexAt(head + 0.5))));
+            int state = power.at(blocks.get(Math.min(blocks.size() - 1, line.indexAt(head - (carts.size() - 1) * SPACING / 2 + 0.001))));
             if (state == 1) {
                 held = true;
                 if (waiting > 0) waiting--;
