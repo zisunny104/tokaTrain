@@ -78,7 +78,7 @@ status:
   openRight: "§b列車停靠中 §a右側車門開啟 §7（面向車頭）"
   openBoth: "§b列車停靠中 §a兩側車門開啟"
   driving: "§e列車行駛中 §7請勿起身"
-  stopping: "§6列車即將停靠"
+  stopping: "§6即將停車"
   halted: "§c列車暫停行駛"
 desk:
   stopped: "停在半路（車門不開、不能起身）。要走：第 3 格（N）再加速。\n要開門下車：按「到下一個可停處停車」。"
