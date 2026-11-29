@@ -30,7 +30,7 @@ import java.util.Map;
  * Where the cars stand and which rails they took is written down before the first block is set, to put everything back.
  */
 final class StandingCar implements Listener {
-    enum Result { NO_BACK, OK, EXISTS, NONE, NO_STRAIGHT, NOT_FREE, NOT_LOADED, SHORT_STATION, NO_ENTITY, MOVING, NOT_SHELL, NO_SEAT, NOT_MOVING, NO_STOP, END, TURNED }
+    enum Result { FULL, NO_BACK, OK, EXISTS, NONE, NO_STRAIGHT, NOT_FREE, NOT_LOADED, SHORT_STATION, NO_ENTITY, MOVING, NOT_SHELL, NO_SEAT, NOT_MOVING, NO_STOP, END, TURNED }
 
     private record Rail(int id, int data) {}
 
@@ -58,6 +58,33 @@ final class StandingCar implements Listener {
     /** Counts the door changes, so that doors somebody else has moved since are not shut by an earlier click. */
     private int doorChange;
     private final Map<String, Integer> clicked = new HashMap<>();
+    boolean exists() {
+        return place != null;
+    }
+
+    private boolean own(cn.nukkit.entity.Entity riding) {
+        return riding instanceof CarSeat seat && seat.car == this;
+    }
+
+    /** How far the set is, squared: below 0 for somebody in it, the largest number for another world. */
+    double distance(Player player) {
+        if (own(player.riding)) return -1;
+        Level level = level();
+        if (level == null || player.level != level) return Double.MAX_VALUE;
+        double nearest = Double.MAX_VALUE;
+        if (drive != null) {
+            for (Skin skin : skins) nearest = Math.min(nearest, player.distanceSquared(skin.entity()));
+        }
+        if (nearest < Double.MAX_VALUE) return nearest;
+        Track.Side heading = place.heading();
+        for (int i = 0; i < place.cars(); i++) {
+            int middle = i * CarLayout.LENGTH + CarLayout.LENGTH / 2;
+            nearest = Math.min(nearest, player.distanceSquared(new Vector3(place.origin().x() + heading.dx * middle + 0.5,
+                    place.origin().y() + 1, place.origin().z() + heading.dz * middle + 0.5)));
+        }
+        return nearest;
+    }
+
     /** Whether the set is on its way, which is when nobody gets up. */
     boolean held() {
         return drive != null && running != null;
@@ -292,7 +319,7 @@ final class StandingCar implements Listener {
         var aboard = new java.util.HashSet<Player>();
         if (level != null && plugin.getConfig().getBoolean("status-bar", true)) {
             for (Player player : level.getPlayers().values())
-                if (player.riding instanceof CarSeat seat && !seat.closed || drive == null && inside(player)) aboard.add(player);
+                if (own(player.riding) && !player.riding.closed || drive == null && inside(player)) aboard.add(player);
         }
         shown.removeIf(player -> {
             if (aboard.contains(player)) return false;
@@ -425,7 +452,7 @@ final class StandingCar implements Listener {
         if (original == null) return;
         // The driver works the doors from the desk or the chair.
         int spot = driverSpot(pos);
-        if (player.riding instanceof CarSeat seat && seat.driver) {
+        if (player.riding instanceof CarSeat seat && seat.car == this && seat.driver) {
             if (spot != 0) desk(player);
         } else if (player.riding == null) {
             if (original.side() != 0) clickDoor(original.side());
@@ -508,7 +535,7 @@ final class StandingCar implements Listener {
     @EventHandler
     public void onInput(cn.nukkit.event.server.DataPacketReceiveEvent event) {
         if (!(event.getPacket() instanceof cn.nukkit.network.protocol.PlayerAuthInputPacket input)) return;
-        if (!(event.getPlayer().riding instanceof CarSeat seat) || !seat.driver) return;
+        if (!(event.getPlayer().riding instanceof CarSeat seat) || seat.car != this || !seat.driver) return;
         double forward = input.getMotion() == null ? 0 : input.getMotion().getY();
         if (Math.abs(forward) < 0.5 && input.getRawMoveVector() != null) forward = input.getRawMoveVector().getY();
         if (Math.abs(forward) < 0.5) {
@@ -527,7 +554,7 @@ final class StandingCar implements Listener {
         if (shown == null || !shown.player().equals(player.getName())) return;
         desks.remove(event.getFormID());
         if (!(event.getResponse() instanceof FormResponseSimple response)) return;
-        if (place == null || !(player.riding instanceof CarSeat seat && seat.driver)) return;
+        if (place == null || !(player.riding instanceof CarSeat seat && seat.car == this && seat.driver)) return;
         int button = response.getClickedButtonId();
         // The train changed under an open desk: its buttons mean something else now.
         if (shown.buttons() != buttons()) {
@@ -887,7 +914,7 @@ final class StandingCar implements Listener {
     /** The hotbar is the driver's desk: slot 1 emergency, 2 brake, 3 coasting, 4 power, 5-6 doors, 7 the window. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onLever(cn.nukkit.event.player.PlayerItemHeldEvent event) {
-        if (!(event.getPlayer().riding instanceof CarSeat seat) || !seat.driver) return;
+        if (!(event.getPlayer().riding instanceof CarSeat seat) || seat.car != this || !seat.driver) return;
         int slot = event.getSlot();
         if (slot > DESK_SLOT) return;
         if (slot >= LEFT_DOORS) {
@@ -951,7 +978,7 @@ final class StandingCar implements Listener {
     /** Somebody sent elsewhere is no longer aboard. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onTeleport(cn.nukkit.event.player.PlayerTeleportEvent event) {
-        if (event.getPlayer().riding instanceof CarSeat seat) seat.close();
+        if (event.getPlayer().riding instanceof CarSeat seat && seat.car == this) seat.close();
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

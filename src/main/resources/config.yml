@@ -28,6 +28,8 @@ car-speed: 0.7
 status-bar: true
 # 展示車廂是否把充能鐵軌當車站（放置時置中、行駛到下一站自動停）。false：從腳下放置，行駛由駕駛停車或到軌道盡頭。
 car-stations: false
+# 同時最多幾組展示車廂；指令作用在自己搭乘的或最近的那一組。
+max-car-sets: 8
 # 車資：上車時從錢包扣款（需 tokaEconomy），同一列車只收一次。price 為 0 表示免費；money 是銀幣。
 fare:
   price: 5

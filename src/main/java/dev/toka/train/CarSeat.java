@@ -12,7 +12,7 @@ import cn.nukkit.plugin.Plugin;
 /** Somebody sitting on a bench of a car: an unseen entity that is there only while ridden. */
 public final class CarSeat extends CarModel implements EntityRideable {
     private final Plugin plugin;
-    private final StandingCar car;
+    final StandingCar car;
     /** Where somebody getting up is put. */
     Vector3 aisle;
     /** Between somebody pressing to get up and the answer to it, a tick later. */

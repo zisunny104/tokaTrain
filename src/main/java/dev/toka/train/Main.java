@@ -15,7 +15,7 @@ public final class Main extends PluginBase {
     private Trains trains;
     private Signs signs;
     private Recorder recorder;
-    private StandingCar car;
+    private Cars cars;
 
     @Override
     public void onLoad() {
@@ -30,13 +30,12 @@ public final class Main extends PluginBase {
         trains = new Trains(this);
         signs = new Signs(this);
         recorder = new Recorder(this);
-        car = new StandingCar(this, new File(getDataFolder(), "car.yml"));
-        getServer().getPluginManager().registerEvents(car, this);
+        cars = new Cars(this);
         getServer().getPluginManager().registerEvents(signs, this);
         if (!signs.register()) getLogger().warning(messages.text("sign.noService"));
         getServer().getPluginManager().registerEvents(new Fares(this), this);
         getServer().getScheduler().scheduleRepeatingTask(this, trains::tick, 1);
-        getServer().getScheduler().scheduleRepeatingTask(this, car::refresh, 20);
+        getServer().getScheduler().scheduleRepeatingTask(this, cars::refresh, 20);
         getServer().getScheduler().scheduleRepeatingTask(this, recorder::tick, 4);
         getServer().getScheduler().scheduleRepeatingTask(this, signs::poll, 5);
     }
@@ -45,7 +44,7 @@ public final class Main extends PluginBase {
     public void onDisable() {
         if (signs != null) signs.unregister();
         if (trains != null) trains.clear();
-        if (car != null) car.shutdown();
+        if (cars != null) cars.shutdown();
     }
 
     String text(String key, Object... args) {
@@ -123,20 +122,26 @@ public final class Main extends PluginBase {
     /** /train car place|show [cars]|remove|open left|right|both|close: the standing cars being tried out. */
     private void car(CommandSender sender, String[] args) {
         StandingCar.Result result;
-        switch (args[1].toLowerCase(Locale.ROOT)) {
+        String action = args[1].toLowerCase(Locale.ROOT);
+        StandingCar car = cars.near(sender);
+        if (car == null && !action.equals("place") && !action.equals("show")) {
+            tell(sender, "car.NONE");
+            return;
+        }
+        switch (action) {
             case "place", "show" -> {
                 if (!(sender instanceof Player player)) {
                     tell(sender, "cmd.playerOnly");
                     return;
                 }
-                int cars = args.length > 2 ? Integer.parseInt(args[2]) : 1;
-                if (cars < 1 || cars > trains.maxCars()) {
+                int length = args.length > 2 ? Integer.parseInt(args[2]) : 1;
+                if (length < 1 || length > trains.maxCars()) {
                     tell(sender, "cmd.usage");
                     return;
                 }
-                result = car.place(player, cars, args[1].equalsIgnoreCase("show"));
+                result = cars.place(player, length, action.equals("show"));
             }
-            case "remove", "delete" -> result = car.remove();
+            case "remove", "delete" -> result = cars.remove(car);
             case "close" -> result = car.doors(0, false);
             case "start" -> result = car.depart();
             case "turn" -> result = car.turn();

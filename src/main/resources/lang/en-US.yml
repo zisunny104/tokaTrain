@@ -98,6 +98,7 @@ desk:
   close: "Close doors"
   seated: "§aDriving seat: sneak for the desk; get up from there.\n§aHotbar: 1 emergency, 2 brake, 3 coast (N), 4 power, 5 left doors, 6 right doors, 7 desk."
 car:
+  FULL: "§cToo many sets of cars (max-car-sets in config.yml)."
   NO_BACK: "§cNo stopping place behind."
   emergency: "§cEmergency brake! Select hotbar slot 3 (N) to release."
   noBuild: "§eNo building or breaking while riding."
