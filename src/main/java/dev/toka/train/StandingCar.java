@@ -15,6 +15,7 @@ import cn.nukkit.form.response.FormResponseSimple;
 import cn.nukkit.form.window.FormWindowSimple;
 import cn.nukkit.level.Level;
 import cn.nukkit.math.Vector3;
+import cn.nukkit.network.protocol.types.AuthInputAction;
 import cn.nukkit.utils.Config;
 
 import java.io.File;
@@ -57,7 +58,9 @@ final class StandingCar implements Listener {
     /** Counts the door changes, so that doors somebody else has moved since are not shut by an earlier click. */
     private int doorChange;
     private final Map<String, Integer> clicked = new HashMap<>();
-    private static final String[] DESK = {"left", "right", "both", "close", "depart", "leave", "turn"}, RUNNING = {"stop", "keep"};
+    /** Whether the driver's keys have reached the server since setting off, for the log. */
+    private boolean keysSeen;
+    private static final String[] DESK = {"left", "right", "both", "close", "depart", "leave", "turn"}, RUNNING = {"faster", "slower", "stop", "keep"};
     /** Who each desk form that is open belongs to. */
     private final Map<Integer, String> desks = new HashMap<>();
     /** The blocks of the standing car by position. */
@@ -475,6 +478,25 @@ final class StandingCar implements Listener {
         desks.put(player.showFormWindow(window), player.getName());
     }
 
+    /**
+     * The forward and back of the driver, read from the input itself: clients differ in which of its fields they fill
+     * while riding.
+     */
+    @EventHandler
+    public void onInput(cn.nukkit.event.server.DataPacketReceiveEvent event) {
+        if (!(event.getPacket() instanceof cn.nukkit.network.protocol.PlayerAuthInputPacket input)) return;
+        if (!(event.getPlayer().riding instanceof CarSeat seat) || !seat.driver) return;
+        double forward = input.getMotion() == null ? 0 : input.getMotion().getY();
+        if (Math.abs(forward) < 0.5 && input.getRawMoveVector() != null) forward = input.getRawMoveVector().getY();
+        if (Math.abs(forward) < 0.5) {
+            var keys = input.getInputData();
+            if (keys.contains(AuthInputAction.UP)) forward = 1;
+            else if (keys.contains(AuthInputAction.DOWN)) forward = -1;
+        }
+        seat.lever = Double.isFinite(forward) ? Math.max(-1, Math.min(1, forward)) : 0;
+        if (Math.abs(seat.lever) > 0.5 && drive != null) keysSeen = true;
+    }
+
     @EventHandler
     public void onDesk(PlayerFormRespondedEvent event) {
         Player player = event.getPlayer();
@@ -483,7 +505,9 @@ final class StandingCar implements Listener {
         if (place == null || !(player.riding instanceof CarSeat seat && seat.driver)) return;
         int button = response.getClickedButtonId();
         if (drive != null) {
-            if (button == 0) plugin.tell(player, "car." + brake().name());
+            if (button == 0) seat.push = 40;
+            if (button == 1) seat.push = -40;
+            if (button == 2) plugin.tell(player, "car." + brake().name());
             return;
         }
         // Left and right as the driver sees them: the other way round from the heading.
@@ -541,6 +565,10 @@ final class StandingCar implements Listener {
         drive = new Drive(level, straight, plugin.getConfig().getBoolean("car-stations", false));
         // With nobody at the desk, as when started by command, it runs by itself.
         drive.manual = driver() != null;
+        if (drive.manual) driver().seat().lever = 0;
+        keysSeen = false;
+        plugin.getLogger().info("train departs, " + riders.size() + " aboard, " + (drive.manual ? "driven" : "by itself")
+                + ", " + (drive.path.size() - length) + " rails ahead read");
         if (drive.manual) plugin.tell(driver().player(), "car.drive");
         write();
         running = plugin.getServer().getScheduler().scheduleRepeatingTask(plugin, this::move, 1);
@@ -632,7 +660,13 @@ final class StandingCar implements Listener {
             drive.manual = false;
             drive.stop();
         }
-        boolean arrived = drive.tick(driver == null ? 0 : driver.seat().lever,
+        double lever = 0;
+        if (driver != null) {
+            CarSeat seat = driver.seat();
+            lever = seat.push != 0 ? Integer.signum(seat.push) : seat.lever;
+            seat.push -= Integer.signum(seat.push);
+        }
+        boolean arrived = drive.tick(lever,
                 Math.max(0.05, Math.min(0.8, plugin.getConfig().getDouble("car-speed", 0.4))));
         if (plugin.getServer().getTick() % 5 == 0) status();
         for (Skin skin : skins) {
@@ -660,6 +694,7 @@ final class StandingCar implements Listener {
     private void arrive(Level level) {
         running.cancel();
         running = null;
+        plugin.getLogger().info("train rests after " + Math.round(drive.position) + " rails, input " + (keysSeen ? "seen" : "never seen"));
         if (!drive.standable()) {
             tellDriver("car.NO_STOP");
             return;

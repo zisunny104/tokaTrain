@@ -78,6 +78,8 @@ status:
   stopping: "§6Stopping"
   halted: "§cHalted"
 desk:
+  faster: "Faster"
+  slower: "Slower"
   turn: "Change ends"
   leave: "Leave the seat"
   depart: "Depart"

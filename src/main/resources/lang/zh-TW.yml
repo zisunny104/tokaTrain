@@ -78,6 +78,8 @@ status:
   stopping: "§6即將停車"
   halted: "§c列車暫停"
 desk:
+  faster: "加速"
+  slower: "減速／煞車"
   turn: "換端（折返）"
   leave: "離開駕駛座"
   depart: "發車"
