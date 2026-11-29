@@ -2,6 +2,7 @@ package dev.toka.train;
 
 import cn.nukkit.Player;
 import cn.nukkit.entity.Entity;
+import cn.nukkit.entity.EntityControllable;
 import cn.nukkit.entity.EntityRideable;
 import cn.nukkit.level.format.FullChunk;
 import cn.nukkit.math.Vector3;
@@ -10,7 +11,7 @@ import cn.nukkit.nbt.tag.CompoundTag;
 import cn.nukkit.plugin.Plugin;
 
 /** Somebody sitting on a bench of a car: an unseen entity that is there only while ridden. */
-public final class CarSeat extends CarModel implements EntityRideable {
+public final class CarSeat extends CarModel implements EntityRideable, EntityControllable {
     private final Plugin plugin;
     private final StandingCar car;
     /** Where somebody getting up is put. */
@@ -20,6 +21,8 @@ public final class CarSeat extends CarModel implements EntityRideable {
     private final float height;
     /** Whether this is the chair of the driver. */
     boolean driver;
+    /** The forward or back the rider is pressing, -1 to 1. */
+    double lever;
 
     CarSeat(Plugin plugin, StandingCar car, FullChunk chunk, CompoundTag nbt, Vector3 aisle, float height) {
         super(chunk, nbt);
@@ -28,6 +31,11 @@ public final class CarSeat extends CarModel implements EntityRideable {
         this.aisle = aisle;
         this.height = height;
         setDataFlag(DATA_FLAGS, DATA_FLAG_INVISIBLE, true);
+    }
+
+    @Override
+    public void onPlayerInput(Player player, double strafe, double forward) {
+        lever = forward;
     }
 
     @Override

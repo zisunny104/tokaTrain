@@ -286,6 +286,8 @@ final class StandingCar implements Listener {
         // Door bit 1 is the side on the right of somebody facing the head, bit 2 the left one.
         String text = plugin.text(drive == null ? new String[]{"status.closed", "status.openRight", "status.openLeft", "status.openBoth"}[open]
                 : running == null ? "status.halted" : drive.stopping() ? "status.stopping" : "status.driving");
+        // Blocks a tick, said as kilometres an hour with a block for a metre.
+        if (drive != null) text += " §f" + Math.round(drive.speed * 20 * 3.6) + " km/h";
         for (Player player : aboard) {
             topBar.show(player, text);
             shown.add(player);
@@ -534,6 +536,9 @@ final class StandingCar implements Listener {
         cells.clear();
         taken.clear();
         drive = new Drive(level, straight, plugin.getConfig().getBoolean("car-stations", false));
+        // With nobody at the desk, as when started by command, it runs by itself.
+        drive.manual = driver() != null;
+        if (drive.manual) plugin.tell(driver().player(), "car.drive");
         write();
         running = plugin.getServer().getScheduler().scheduleRepeatingTask(plugin, this::move, 1);
         status();
@@ -555,6 +560,13 @@ final class StandingCar implements Listener {
         }
     }
 
+    private Rider driver() {
+        for (Rider rider : riders)
+            if (rider.seat().driver && !rider.seat().closed && rider.player().isOnline() && rider.player().riding == rider.seat())
+                return rider;
+        return null;
+    }
+
     private double middle(int car) {
         return drive.position + CarLayout.LENGTH * (place.cars() - car) - 1 - CarLayout.LENGTH / 2;
     }
@@ -562,7 +574,15 @@ final class StandingCar implements Listener {
     private void move() {
         Level level = level();
         if (level == null || drive == null) return;
-        boolean arrived = drive.tick(Math.max(0.05, Math.min(0.8, plugin.getConfig().getDouble("car-speed", 0.3))));
+        Rider driver = driver();
+        // A driver who is gone leaves it to stop at the next place.
+        if (drive.manual && driver == null) {
+            drive.manual = false;
+            drive.stop();
+        }
+        boolean arrived = drive.tick(driver == null ? 0 : driver.seat().lever,
+                Math.max(0.05, Math.min(0.8, plugin.getConfig().getDouble("car-speed", 0.4))));
+        if (plugin.getServer().getTick() % 5 == 0) status();
         for (Skin skin : skins) {
             if (skin.entity().closed) continue;
             CarPath.Pose pose = drive.path.pose(middle(skin.car()));

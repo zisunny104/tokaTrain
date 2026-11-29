@@ -89,6 +89,7 @@ desk:
   close: "Close doors"
   seated: "§aDriving seat: sneak for the desk; get up from there."
 car:
+  drive: "§aForward speeds up, back brakes, letting go holds; sneak for the desk to stop."
   MOVING: "§cThe train is moving."
   NOT_SHELL: "§cOnly cars made by /train car show drive."
   NO_SEAT: "§cNot enough seats to depart."

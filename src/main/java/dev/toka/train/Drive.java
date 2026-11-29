@@ -23,6 +23,10 @@ final class Drive {
     private final boolean stations;
 
     double position, speed;
+    /** Set while a driver holds the speed; else it runs by itself up to the most. */
+    boolean manual;
+    /** Whether a stop was asked for: then it runs there by itself. */
+    private boolean asked;
     /** The position to stop at, or -1 while none is known. */
     private int target = -1;
     private boolean end, left, halted;
@@ -101,14 +105,19 @@ final class Drive {
         for (int at = (int) Math.ceil(position + speed * speed / (2 * ACCELERATION)); at + length <= blocks.size(); at++) {
             if (canStand(at)) {
                 target = at;
+                asked = true;
                 return true;
             }
         }
         return false;
     }
 
-    /** Moves on by one tick. True once it has come to rest, either at its stop or where the line gives no way on. */
-    boolean tick(double most) {
+    /**
+     * Moves on by one tick. True once it has come to rest, either at its stop or where the line gives no way on.
+     *
+     * @param lever what the driver does: above 0 speeds up, below 0 brakes, 0 holds the speed
+     */
+    boolean tick(double lever, double most) {
         extend();
         findStation();
         double limit = blocks.size() - length;
@@ -122,7 +131,10 @@ final class Drive {
         }
         double goal = target >= 0 ? target : limit;
         double braking = Math.sqrt(2 * ACCELERATION * Math.max(0, goal - position));
-        speed = Math.min(Math.min(most, speed + ACCELERATION), Math.max(0.02, braking));
+        double wanted = !manual || asked ? speed + ACCELERATION
+                : speed + (lever > 0.5 ? ACCELERATION : lever < -0.5 ? -2 * ACCELERATION : 0);
+        // Never faster than it can still stop at the goal from, and not so slow near it that it never gets there.
+        speed = Math.max(0, Math.min(Math.min(most, wanted), Math.max(0.02, braking)));
         position = Math.min(goal, position + speed);
         if (position < goal) return false;
         speed = 0;
@@ -132,7 +144,7 @@ final class Drive {
 
     /** Whether it knows where it is going to stop. */
     boolean stopping() {
-        return target >= 0;
+        return asked || target >= 0;
     }
 
     /** Whether it rests where it can be built as blocks again. */

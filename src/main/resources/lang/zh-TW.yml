@@ -89,6 +89,7 @@ desk:
   close: "關閉車門"
   seated: "§a已坐上駕駛座，潛行叫出駕駛台，從裡面選「離開駕駛座」起身。"
 car:
+  drive: "§a前進鍵加速、後退鍵減速，放開維持速度；潛行叫出駕駛台停車。"
   MOVING: "§c列車行駛中。"
   NOT_SHELL: "§c只有 /train car show 的車廂可以行駛。"
   NO_SEAT: "§c座位不夠，無法發車。"

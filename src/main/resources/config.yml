@@ -22,8 +22,8 @@ door-seconds: 10
 seat-height: 1.5
 # 展示車廂是否裝集電弓（隔節一組，單節車也有）。
 pantograph: true
-# 展示車廂行駛時每刻前進的格數。
-car-speed: 0.3
+# 展示車廂的最高速（每刻前進的格數；0.4 約 29 km/h）。駕駛用前進、後退鍵控制快慢。
+car-speed: 0.4
 # 車上的人是否在頂部顯示（tokaDisplay）常駐一行列車狀態；沒有 tokaDisplay 時不顯示。
 status-bar: true
 # 展示車廂是否把充能鐵軌當車站（放置時置中、行駛到下一站自動停）。false：從腳下放置，行駛由駕駛停車或到軌道盡頭。
