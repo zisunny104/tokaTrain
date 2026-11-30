@@ -14,9 +14,10 @@ help:
     - "§e/train delete|remove <路線> §7- §b刪除路線"
     - "§e/train car place [n]|open left|right|both|start|stop|turn|back|close|remove|delete §7- §b試做車廂（面向車身方向；place 後可加節數）"
     - "§e/train car show [節數] §7- §b實體外觀的車廂（可走進去，開關門與收掉同上）"
-    - "§e/train build start §7- §b站在起點、面向前進方向，開始規劃軌道"
-    - "§e/train build straight|up|down|station [格]、left|right §7- §b接一段（只有您看得到預覽）"
+    - "§e/train build start §7- §b站在平直軌道上、面向延伸方向開始（照腳下斷面鋪）"
+    - "§e/train build straight [格]|left|right §7- §b直行或轉彎（只有您看得到預覽）"
     - "§e/train build ramp <高度> [距離] §7- §b首尾較緩的坡（負數往下，自動挑坡度）"
+    - "§e/train build station [格]|up [格]|down [格] §7- §b車站（至少 13 格）或 45 度升降"
     - "§e/train build back|confirm|cancel|undo §7- §b退一步／建造／放棄／復原上次建造"
     - "§e/train clear|reload §7- §b收回所有列車／重新讀取"
 side:
@@ -25,7 +26,7 @@ side:
   WEST: "西"
   EAST: "東"
 build:
-  started: "§a起點 ${0} ${1} ${2}，朝${3}。用 /train build straight、left、right、up、down、station 接軌。"
+  started: "§a起點 ${0} ${1} ${2}，朝${3}。用 /train build straight、left、right、ramp、station 接軌。"
   section: "§a已讀取腳下軌道的斷面（${0} 格），之後照樣鋪設。"
   plain: "§e腳下不是可讀取的平直軌道，只鋪軌道與墊塊。"
   none: "§c請先輸入 /train build start。"

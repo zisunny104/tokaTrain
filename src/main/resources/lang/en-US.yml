@@ -14,9 +14,10 @@ help:
     - "§e/train delete|remove <route> §7- §bDelete a route"
     - "§e/train car place [n]|open left|right|both|start|stop|turn|back|close|remove|delete §7- §bTrial cars (face along the rail; place [cars])"
     - "§e/train car show [n] §7- §bCars drawn as entities (walkable; doors and remove as above)"
-    - "§e/train build start §7- §bStand at the start facing the way, plan a piece of line"
-    - "§e/train build straight|up|down|station [blocks], left|right §7- §bAdd a part (only you see it)"
+    - "§e/train build start §7- §bStand on a straight rail facing the way (its section is repeated)"
+    - "§e/train build straight [blocks]|left|right §7- §bStraight on or turn (only you see it)"
     - "§e/train build ramp <height> [distance] §7- §bA ramp with gentle ends (below zero goes down)"
+    - "§e/train build station [blocks]|up [blocks]|down [blocks] §7- §bA station (13 or more) or a 45 degree climb"
     - "§e/train build back|confirm|cancel|undo §7- §bStep back / lay it / drop it / undo the last"
     - "§e/train clear|reload §7- §bRemove all trains / read again"
 side:
@@ -25,7 +26,7 @@ side:
   WEST: "west"
   EAST: "east"
 build:
-  started: "§aStart ${0} ${1} ${2}, heading ${3}. Add parts with /train build straight, left, right, up, down, station."
+  started: "§aStart ${0} ${1} ${2}, heading ${3}. Add parts with /train build straight, left, right, ramp, station."
   section: "§aRead the section of the line under you (${0} blocks); it will be repeated."
   plain: "§eNo straight, level line to read under you: rails and support only."
   none: "§cUse /train build start first."
