@@ -44,6 +44,10 @@ final class Completion {
         forms.add(new CommandParameter[]{car, word("what", "TokaTrainCarDoors", "open"),
                 word("side", "TokaTrainCarSide", "left", "right", "both")});
         forms.add(new CommandParameter[]{car, word("what", "TokaTrainCarDo", "start", "stop", "turn", "back", "close", "remove", "delete")});
+        var build = word("action", "TokaTrainBuild", "build");
+        forms.add(new CommandParameter[]{build, word("step", "TokaTrainBuildStep", "straight", "up", "down", "station"),
+                CommandParameter.newType("blocks", true, CommandParamType.INT)});
+        forms.add(new CommandParameter[]{build, word("step", "TokaTrainBuildDo", "start", "left", "right", "back", "confirm", "cancel", "undo")});
         var built = new HashMap<String, CommandParameter[]>();
         for (int i = 0; i < forms.size(); i++) built.put("form" + i, forms.get(i));
         // Swapped in whole: the network thread encodes the command list at any moment.

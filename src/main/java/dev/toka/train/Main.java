@@ -17,6 +17,7 @@ public final class Main extends PluginBase {
     private Recorder recorder;
     private Cars cars;
     private DriverHotbar hotbar;
+    private RailBuilder builder;
 
     @Override
     public void onLoad() {
@@ -35,6 +36,8 @@ public final class Main extends PluginBase {
         getServer().getPluginManager().registerEvents(hotbar, this);
         getServer().getScheduler().scheduleRepeatingTask(this, hotbar::tick, 20);
         cars = new Cars(this);
+        builder = new RailBuilder(this);
+        getServer().getPluginManager().registerEvents(builder, this);
         getServer().getPluginManager().registerEvents(signs, this);
         if (!signs.register()) getLogger().warning(messages.text("sign.noService"));
         getServer().getPluginManager().registerEvents(new Fares(this), this);
@@ -53,6 +56,7 @@ public final class Main extends PluginBase {
         if (trains != null) trains.clear();
         if (hotbar != null) hotbar.restoreAll();
         if (cars != null) cars.shutdown();
+        if (builder != null) builder.clearAll();
     }
 
     String text(String key, Object... args) {
@@ -128,6 +132,10 @@ public final class Main extends PluginBase {
                 case "delete", "remove" -> tell(sender, routes.remove(args[1]) ? "route.deleted" : "result.NO_ROUTE", args[1]);
                 case "bind" -> bind(sender);
                 case "car" -> car(sender, args);
+                case "build" -> {
+                    if (sender instanceof Player player) builder.command(player, args);
+                    else tell(sender, "cmd.playerOnly");
+                }
                 case "clear" -> tell(sender, "cleared", trains.clear());
                 case "reload" -> {
                     reloadConfig();

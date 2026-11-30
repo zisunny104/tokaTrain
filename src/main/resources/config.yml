@@ -32,6 +32,8 @@ car-stations: false
 driver-hotbar-items: true
 # 同時最多幾組展示車廂；指令作用在自己搭乘的或最近的那一組。
 max-car-sets: 8
+# /train build 鋪軌時，懸空處墊的方塊編號（98 是石磚）。
+build-support: 98
 # 車資：上車時從錢包扣款（需 tokaEconomy），同一列車只收一次。price 為 0 表示免費；money 是銀幣。
 fare:
   price: 5
