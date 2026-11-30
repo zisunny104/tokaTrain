@@ -16,6 +16,7 @@ help:
     - "§e/train car show [n] §7- §bCars drawn as entities (walkable; doors and remove as above)"
     - "§e/train build start §7- §bStand at the start facing the way, plan a piece of line"
     - "§e/train build straight|up|down|station [blocks], left|right §7- §bAdd a part (only you see it)"
+    - "§e/train build ramp <height> [distance] §7- §bA ramp with gentle ends (below zero goes down)"
     - "§e/train build back|confirm|cancel|undo §7- §bStep back / lay it / drop it / undo the last"
     - "§e/train clear|reload §7- §bRemove all trains / read again"
 side:
@@ -31,6 +32,9 @@ build:
   cancelled: "§ePlan dropped."
   otherWorld: "§cThis plan is in ${0}."
   empty: "§eThere is nothing to lay."
+  ramp: "§aRamp: ${0} blocks high, ${1} long, ${2} level rails per step in the middle."
+  rampShort: "§cToo short; this height needs at least ${0} rails."
+  steep: "§eSteep for the distance; the ends of a car will visibly cut into the line."
   tooLong: "§cAt most ${0} rails at a time."
   shortStation: "§eA station needs at least ${0} straight rails for a car."
   status: "§e${0} rails, ending at ${1} ${2} ${3}, heading ${4}. /train build confirm to lay them."

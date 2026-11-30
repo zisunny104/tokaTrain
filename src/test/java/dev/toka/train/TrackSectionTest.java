@@ -49,6 +49,16 @@ public class TrackSectionTest {
     }
 
     @Test
+    public void slabSidesBecomeOneBlockBesideARisingRail() {
+        var plan = new RailPlan(new Track.Pos(0, 64, 0), Track.Side.EAST);
+        plan.add(RailPlan.Kind.STRAIGHT, 1);
+        plan.add(RailPlan.Kind.UP, 1);
+        var blocks = SECTION.along(plan.rails());
+        assertEquals(44, id(blocks, 0, 63, 1));
+        assertEquals(43, id(blocks, 1, 63, 1));
+    }
+
+    @Test
     public void readsWhatStandsAround() {
         var section = TrackSection.read((across, up) -> up == -1 ? new int[]{236, 7} : null);
         assertEquals(3, section.size());

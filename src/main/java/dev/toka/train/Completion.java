@@ -47,6 +47,8 @@ final class Completion {
         var build = word("action", "TokaTrainBuild", "build");
         forms.add(new CommandParameter[]{build, word("step", "TokaTrainBuildStep", "straight", "up", "down", "station"),
                 CommandParameter.newType("blocks", true, CommandParamType.INT)});
+        forms.add(new CommandParameter[]{build, word("step", "TokaTrainBuildRamp", "ramp"),
+                CommandParameter.newType("height", CommandParamType.INT), CommandParameter.newType("distance", true, CommandParamType.INT)});
         forms.add(new CommandParameter[]{build, word("step", "TokaTrainBuildDo", "start", "left", "right", "back", "confirm", "cancel", "undo")});
         var built = new HashMap<String, CommandParameter[]>();
         for (int i = 0; i < forms.size(); i++) built.put("form" + i, forms.get(i));

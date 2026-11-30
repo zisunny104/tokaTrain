@@ -43,6 +43,34 @@ public class RailPlanTest {
     }
 
     @Test
+    public void rampsJoinFitTheirDistanceAndComeBackAsOneStep() {
+        for (int height : new int[]{1, 2, 5, -5}) {
+            var plan = new RailPlan(new Track.Pos(0, 64, 0), Track.Side.NORTH);
+            plan.add(RailPlan.Kind.STRAIGHT, 2);
+            int middle = RailPlan.fit(Math.abs(height), 40);
+            assertTrue(plan.ramp(height, middle, 40));
+            joined(plan);
+            var line = plan.rails();
+            assertEquals(42, line.size());
+            assertEquals(64 + height, line.get(line.size() - 1).pos().y());
+            plan.back();
+            assertEquals(2, plan.rails().size());
+        }
+        assertEquals(23, RailPlan.rampLength(5, RailPlan.USUAL));
+        assertEquals(0, RailPlan.fit(10, 20));
+    }
+
+    @Test
+    public void aCarOnACurveNeedsMoreThanThreeWide() {
+        var plan = new RailPlan(new Track.Pos(0, 64, 0), Track.Side.EAST);
+        plan.add(RailPlan.Kind.STRAIGHT, 20);
+        plan.add(RailPlan.Kind.RIGHT, 1);
+        plan.add(RailPlan.Kind.STRAIGHT, 20);
+        // Three blocks inside the corner, off both legs.
+        assertTrue(RailBuilder.swept(plan.rails()).contains(new Track.Pos(17, 65, 3)));
+    }
+
+    @Test
     public void backAndLimit() {
         var plan = new RailPlan(new Track.Pos(0, 64, 0), Track.Side.EAST);
         assertFalse(plan.back());

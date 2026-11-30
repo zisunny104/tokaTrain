@@ -88,6 +88,27 @@ final class RailBuilder implements Listener {
                 if (!session.plan().back()) plugin.tell(player, "build.empty");
                 else show(player, session);
             }
+            case "ramp" -> {
+                int height = Integer.parseInt(args[2]);
+                int distance = args.length > 3 ? Integer.parseInt(args[3]) : 0;
+                int high = Math.abs(height);
+                if (high < 1 || high > RailPlan.MAX) {
+                    plugin.tell(player, "cmd.usage");
+                    return;
+                }
+                int middle = distance == 0 ? RailPlan.USUAL : RailPlan.fit(high, distance);
+                if (middle == 0) {
+                    plugin.tell(player, "build.rampShort", RailPlan.rampLength(high, RailPlan.STEEP));
+                    return;
+                }
+                if (!session.plan().ramp(height, middle, distance)) {
+                    plugin.tell(player, "build.tooLong", RailPlan.MAX);
+                    return;
+                }
+                show(player, session);
+                plugin.tell(player, "build.ramp", high, Math.max(distance, RailPlan.rampLength(high, middle)), middle);
+                if (middle < RailPlan.USUAL) plugin.tell(player, "build.steep");
+            }
             case "straight", "left", "right", "up", "down", "station" -> {
                 var kind = RailPlan.Kind.valueOf(action.toUpperCase(Locale.ROOT));
                 int count = args.length > 2 ? Integer.parseInt(args[2]) : 1;
@@ -160,20 +181,14 @@ final class RailBuilder implements Listener {
             Block below = level.getBlock(new Vector3(under.x(), under.y(), under.z()));
             if (own.contains(under)) blocked.add(under);
             else if (below.getId() != Block.AIR && !below.canBeReplaced() && !below.isSolid()) blocked.add(under);
-            // A car is three wide and three high above the layer of the rail.
-            var across = CarLayout.right(rail.heading());
-            int along = rail.shape() > 5 ? 1 : 0;
-            int top = rail.shape() >= 2 && rail.shape() <= 5 ? 4 : 3;
-            for (int a = -1; a <= 1; a++)
-                for (int b = -along; b <= along; b++)
-                    for (int up = 1; up <= top; up++) {
-                        var space = new Track.Pos(pos.x() + across.dx * a + rail.heading().dx * b, pos.y() + up,
-                                pos.z() + across.dz * a + rail.heading().dz * b);
-                        int block = level.getBlockIdAt(space.x(), space.y(), space.z());
-                        if (block != Block.AIR && !own.contains(space) && !cn.nukkit.utils.Rail.isRailBlock(block)) narrow.add(space);
-                    }
         }
-        section.along(line).forEach((pos, block) -> {
+        var planned = section.along(line);
+        for (var space : swept(line)) {
+            if (own.contains(space) || planned.containsKey(space) || level.getChunkIfLoaded(space.x() >> 4, space.z() >> 4) == null) continue;
+            int block = level.getBlockIdAt(space.x(), space.y(), space.z());
+            if (block != Block.AIR && !cn.nukkit.utils.Rail.isRailBlock(block)) narrow.add(space);
+        }
+        planned.forEach((pos, block) -> {
             if (level.getChunkIfLoaded(pos.x() >> 4, pos.z() >> 4) == null || pos.y() <= level.getMinBlockY()
                     || pos.y() >= level.getMaxBlockY()) return;
             Block there = level.getBlock(new Vector3(pos.x(), pos.y(), pos.z()));
@@ -185,6 +200,29 @@ final class RailBuilder implements Listener {
             if (there.getId() == Block.AIR || there.canBeReplaced() || bed) support.put(pos, block);
         });
         return new Check(support, rails, blocked, narrow, unloaded);
+    }
+
+    /** Every block a moving car passes through on its way along the line, placed as the driving places it. */
+    static Set<Track.Pos> swept(List<RailPlan.Rail> line) {
+        Set<Track.Pos> passed = new LinkedHashSet<>();
+        if (line.size() < 2) return passed;
+        var path = new CarPath();
+        for (var rail : line) {
+            var pos = rail.pos();
+            path.add(new Line.Point(pos.x() + 0.5, pos.y() + (rail.shape() >= 2 && rail.shape() <= 5 ? 0.5 : 0), pos.z() + 0.5));
+        }
+        double reach = CarLayout.LENGTH / 2.0 - 0.1;
+        for (double middle = 0; middle <= line.size() - 1; middle += 0.5) {
+            CarPath.Pose pose = path.pose(middle);
+            int floor = (int) Math.floor(pose.y() + 0.25);
+            for (double forward = -reach; forward <= reach; forward += 0.8)
+                for (double right = -1.4; right <= 1.4; right += 0.7) {
+                    double[] at = pose.local(forward, right);
+                    for (int up = 1; up <= 3; up++)
+                        passed.add(new Track.Pos((int) Math.floor(at[0]), floor + up, (int) Math.floor(at[1])));
+                }
+        }
+        return passed;
     }
 
     private void show(Player player, Session session) {

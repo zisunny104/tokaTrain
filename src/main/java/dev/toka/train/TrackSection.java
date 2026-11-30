@@ -47,6 +47,36 @@ final class TrackSection {
         return part.up() >= 2;
     }
 
+    /** Slab ids and the ids of two of them as one block. */
+    private static final Map<Integer, Integer> DOUBLED = Map.of(44, 43, 158, 157, 182, 181);
+
+    /**
+     * Beside a rising rail the edge goes up half a block first: a slab more on top of the sides, or the two slabs as one
+     * where the sides are slabs themselves.
+     */
+    private void halfSteps(List<RailPlan.Rail> line, Map<Track.Pos, int[]> beside) {
+        Part top = null, slab = null;
+        for (var part : parts) {
+            if (DOUBLED.containsKey(part.id()) && slab == null) slab = part;
+            if (part.across() != 0 && part.up() <= 0 && (top == null || part.up() > top.up())) top = part;
+        }
+        if (top == null) return;
+        boolean half = DOUBLED.containsKey(top.id()) && (top.data() & 8) == 0;
+        // Slabs on top of sides at the layer of the rail would stand into the car.
+        if (!half && top.up() >= 0) return;
+        for (var rail : line) {
+            if (rail.shape() < 2 || rail.shape() > 5) continue;
+            var right = CarLayout.right(rail.heading());
+            for (int across : new int[]{-1, 1}) {
+                int x = rail.pos().x() + right.dx * across, z = rail.pos().z() + right.dz * across;
+                var place = new Track.Pos(x, rail.pos().y() + top.up() + (half ? 0 : 1), z);
+                int[] block = half ? new int[]{DOUBLED.get(top.id()), top.data()}
+                        : slab != null ? new int[]{slab.id(), slab.data() & 7} : new int[]{44, 0};
+                beside.put(place, block);
+            }
+        }
+    }
+
     /**
      * Every block that goes with the rails of a plan, by place, as id and data. The middle of the line wins over what is
      * beside it; a curve is filled all round; a slope gets the lowest layer once more underneath, and what hangs above
@@ -88,6 +118,7 @@ final class TrackSection {
                 }
             }
         }
+        halfSteps(line, beside);
         beside.putAll(middle);
         beside.keySet().removeAll(rails);
         return beside;

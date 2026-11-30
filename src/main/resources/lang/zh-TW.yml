@@ -16,6 +16,7 @@ help:
     - "§e/train car show [節數] §7- §b實體外觀的車廂（可走進去，開關門與收掉同上）"
     - "§e/train build start §7- §b站在起點、面向前進方向，開始規劃軌道"
     - "§e/train build straight|up|down|station [格]、left|right §7- §b接一段（只有您看得到預覽）"
+    - "§e/train build ramp <高度> [距離] §7- §b首尾較緩的坡（負數往下，自動挑坡度）"
     - "§e/train build back|confirm|cancel|undo §7- §b退一步／建造／放棄／復原上次建造"
     - "§e/train clear|reload §7- §b收回所有列車／重新讀取"
 side:
@@ -31,6 +32,9 @@ build:
   cancelled: "§e已放棄這段規劃。"
   otherWorld: "§c這段規劃在 ${0}，請回到該世界。"
   empty: "§e目前沒有可建造的軌道。"
+  ramp: "§a坡道：高低 ${0} 格、長 ${1} 格，中段每升 1 格平走 ${2} 格。"
+  rampShort: "§c距離不夠，這個高度至少需要 ${0} 格。"
+  steep: "§e距離有限，坡度偏陡，列車上下坡時車頭尾會較明顯穿過軌道。"
   tooLong: "§c一次最多 ${0} 格。"
   shortStation: "§e車站直線至少需要 ${0} 格，列車才停得下。"
   status: "§e共 ${0} 格，終點 ${1} ${2} ${3}，朝${4}。確認後輸入 /train build confirm。"
