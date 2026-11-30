@@ -25,6 +25,8 @@ side:
   EAST: "east"
 build:
   started: "§aStart ${0} ${1} ${2}, heading ${3}. Add parts with /train build straight, left, right, up, down, station."
+  section: "§aRead the section of the line under you (${0} blocks); it will be repeated."
+  plain: "§eNo straight, level line to read under you: rails and support only."
   none: "§cUse /train build start first."
   cancelled: "§ePlan dropped."
   otherWorld: "§cThis plan is in ${0}."
@@ -37,7 +39,7 @@ build:
   narrow: "§e${0} blocks would be in the way of a car (red glass); they are not dug away."
   claims: "§eThe line runs through claims: ${0}"
   refused: "§cNot laid; clear the places that cannot take it first."
-  built: "§aLaid ${0} rails and ${1} supports. /train build undo takes them back."
+  built: "§aLaid ${0} rails and ${1} bed and overhead blocks. /train build undo takes them back."
   noUndo: "§eNothing to undo."
   undone: "§aTook back ${0} blocks; ${1} changed since were left."
 cmd:

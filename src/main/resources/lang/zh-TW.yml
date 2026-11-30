@@ -25,6 +25,8 @@ side:
   EAST: "東"
 build:
   started: "§a起點 ${0} ${1} ${2}，朝${3}。用 /train build straight、left、right、up、down、station 接軌。"
+  section: "§a已讀取腳下軌道的斷面（${0} 格），之後照樣鋪設。"
+  plain: "§e腳下不是可讀取的平直軌道，只鋪軌道與墊塊。"
   none: "§c請先輸入 /train build start。"
   cancelled: "§e已放棄這段規劃。"
   otherWorld: "§c這段規劃在 ${0}，請回到該世界。"
@@ -37,7 +39,7 @@ build:
   narrow: "§e有 ${0} 格方塊會擋住車身（紅色玻璃），不會自動挖除。"
   claims: "§e路線經過領地：${0}"
   refused: "§c尚未建造，請先排除放不下的位置。"
-  built: "§a已鋪設 ${0} 格軌道、${1} 個墊塊。可用 /train build undo 復原。"
+  built: "§a已鋪設 ${0} 格軌道、${1} 個路基與電車線方塊。可用 /train build undo 復原。"
   noUndo: "§e沒有可復原的建造。"
   undone: "§a已復原 ${0} 格；${1} 格之後有人改過，保持原樣。"
 cmd:

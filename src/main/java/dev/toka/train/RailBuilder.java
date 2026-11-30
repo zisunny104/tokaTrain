@@ -26,8 +26,13 @@ import java.util.Set;
  */
 final class RailBuilder implements Listener {
     private static final int UNDOS = 5, SHOWN_RED = 200;
+    /** What the land is made of: never part of a line that is read, and the bed may take its place. */
+    private static final Set<Integer> NATURAL = Set.of(Block.AIR, Block.STONE, Block.GRASS, Block.DIRT, Block.PODZOL,
+            Block.SAND, Block.GRAVEL, Block.BEDROCK, Block.WATER, Block.STILL_WATER, Block.LAVA,
+            Block.STILL_LAVA, Block.LOG, Block.LOG2, Block.LEAVES, Block.LEAVES2, Block.TALL_GRASS, Block.SNOW_LAYER,
+            Block.SNOW_BLOCK, Block.ICE, Block.CLAY_BLOCK, Block.DANDELION, Block.RED_FLOWER, Block.DOUBLE_PLANT);
 
-    private record Session(String world, RailPlan plan, Set<Track.Pos> shown) {}
+    private record Session(String world, RailPlan plan, TrackSection section, Set<Track.Pos> shown) {}
 
     private record Change(Track.Pos pos, int oldId, int oldData, int newId, int newData) {}
 
@@ -52,8 +57,11 @@ final class RailBuilder implements Listener {
             clear(player);
             var start = new Track.Pos(player.getFloorX(), player.getFloorY(), player.getFloorZ());
             var heading = Signs.facing(player.getYaw());
-            sessions.put(name, new Session(player.getLevel().getFolderName(), new RailPlan(start, heading), new LinkedHashSet<>()));
+            TrackSection section = read(player.getLevel(), start, heading);
+            sessions.put(name, new Session(player.getLevel().getFolderName(), new RailPlan(start, heading),
+                    section == null ? plain() : section, new LinkedHashSet<>()));
             plugin.tell(player, "build.started", start.x(), start.y(), start.z(), plugin.text("side." + heading.name()));
+            plugin.tell(player, section == null ? "build.plain" : "build.section", section == null ? 0 : section.size());
             return;
         }
         if (action.equals("undo")) {
@@ -95,13 +103,39 @@ final class RailBuilder implements Listener {
         }
     }
 
-    private Check check(Level level, RailPlan plan) {
+    /** Plain stone is land; its other kinds are built with. */
+    private static boolean natural(int id, int data) {
+        return NATURAL.contains(id) && (id != Block.STONE || data == 0);
+    }
+
+    /** The section of the straight, level rail the builder stands on; null when there is none to read. */
+    private TrackSection read(Level level, Track.Pos at, Track.Side heading) {
+        int id = level.getBlockIdAt(at.x(), at.y(), at.z());
+        if (!cn.nukkit.utils.Rail.isRailBlock(id)) return null;
+        int shape = level.getBlockDataAt(at.x(), at.y(), at.z()) & (id == Block.RAIL ? 15 : 7);
+        if (shape != (heading.dz != 0 ? 0 : 1)) return null;
+        var right = CarLayout.right(heading);
+        TrackSection section = TrackSection.read((across, up) -> {
+            int x = at.x() + right.dx * across, y = at.y() + up, z = at.z() + right.dz * across;
+            int block = level.getBlockIdAt(x, y, z);
+            // Land below the rail is not the bed; above it only what somebody put there is read.
+            if (natural(block, level.getBlockDataAt(x, y, z)) || cn.nukkit.utils.Rail.isRailBlock(block)) return null;
+            return new int[]{block, level.getBlockDataAt(x, y, z)};
+        });
+        return section.size() == 0 ? null : section;
+    }
+
+    /** With nothing to read: a block under the rail. */
+    private TrackSection plain() {
+        return new TrackSection(List.of(new TrackSection.Part(0, -1, plugin.getConfig().getInt("build-support", Block.STONE_BRICKS), 0)));
+    }
+
+    private Check check(Level level, RailPlan plan, TrackSection section) {
         Map<Track.Pos, int[]> support = new LinkedHashMap<>(), rails = new LinkedHashMap<>();
         Set<Track.Pos> blocked = new LinkedHashSet<>(), narrow = new LinkedHashSet<>(), own = new LinkedHashSet<>();
         boolean unloaded = false;
         var line = plan.rails();
         line.forEach(rail -> own.add(rail.pos()));
-        int ground = plugin.getConfig().getInt("build-support", Block.STONE_BRICKS);
         var seen = new LinkedHashSet<Track.Pos>();
         for (var rail : line) {
             var pos = rail.pos();
@@ -121,8 +155,7 @@ final class RailBuilder implements Listener {
             var under = new Track.Pos(pos.x(), pos.y() - 1, pos.z());
             Block below = level.getBlock(new Vector3(under.x(), under.y(), under.z()));
             if (own.contains(under)) blocked.add(under);
-            else if (below.getId() == Block.AIR || below.canBeReplaced()) support.put(under, new int[]{ground, 0});
-            else if (!below.isSolid()) blocked.add(under);
+            else if (below.getId() != Block.AIR && !below.canBeReplaced() && !below.isSolid()) blocked.add(under);
             // A car is three wide and three high above the layer of the rail.
             var across = CarLayout.right(rail.heading());
             int along = rail.shape() > 5 ? 1 : 0;
@@ -136,13 +169,24 @@ final class RailBuilder implements Listener {
                         if (block != Block.AIR && !own.contains(space) && !cn.nukkit.utils.Rail.isRailBlock(block)) narrow.add(space);
                     }
         }
+        section.along(line).forEach((pos, block) -> {
+            if (level.getChunkIfLoaded(pos.x() >> 4, pos.z() >> 4) == null || pos.y() <= level.getMinBlockY()
+                    || pos.y() >= level.getMaxBlockY()) return;
+            Block there = level.getBlock(new Vector3(pos.x(), pos.y(), pos.z()));
+            if (there.getId() == block[0] && there.getDamage() == block[1]) return;
+            // The bed may take the place of land; anything somebody built stays as it is.
+            boolean bed = natural(there.getId(), there.getDamage()) && there.getId() != Block.LOG && there.getId() != Block.LOG2
+                    && line.stream().anyMatch(rail -> Math.abs(rail.pos().x() - pos.x()) <= 1
+                    && Math.abs(rail.pos().z() - pos.z()) <= 1 && rail.pos().y() > pos.y());
+            if (there.getId() == Block.AIR || there.canBeReplaced() || bed) support.put(pos, block);
+        });
         return new Check(support, rails, blocked, narrow, unloaded);
     }
 
     private void show(Player player, Session session) {
         Level level = player.getLevel();
         hide(player, session);
-        Check check = check(level, session.plan());
+        Check check = check(level, session.plan(), session.section());
         var ghosts = new ArrayList<Block>();
         check.support().forEach((pos, block) -> ghosts.add(ghost(level, pos, block[0], block[1])));
         check.rails().forEach((pos, block) -> ghosts.add(ghost(level, pos, block[0], block[1])));
@@ -206,7 +250,7 @@ final class RailBuilder implements Listener {
 
     private void confirm(Player player, Session session) {
         Level level = player.getLevel();
-        Check check = check(level, session.plan());
+        Check check = check(level, session.plan(), session.section());
         if (check.unloaded() || !check.blocked().isEmpty()) {
             show(player, session);
             plugin.tell(player, "build.refused");
