@@ -103,6 +103,10 @@ final class RailBuilder implements Listener {
         }
     }
 
+    /** What is never part of a bed: nothing, liquids and what grows or lies loose on top. */
+    private static final Set<Integer> LOOSE = Set.of(Block.AIR, Block.WATER, Block.STILL_WATER, Block.LAVA,
+            Block.STILL_LAVA, Block.TALL_GRASS, Block.SNOW_LAYER, Block.DANDELION, Block.RED_FLOWER, Block.DOUBLE_PLANT);
+
     /** Plain stone is land; its other kinds are built with. */
     private static boolean natural(int id, int data) {
         return NATURAL.contains(id) && (id != Block.STONE || data == 0);
@@ -118,8 +122,8 @@ final class RailBuilder implements Listener {
         TrackSection section = TrackSection.read((across, up) -> {
             int x = at.x() + right.dx * across, y = at.y() + up, z = at.z() + right.dz * across;
             int block = level.getBlockIdAt(x, y, z);
-            // Land below the rail is not the bed; above it only what somebody put there is read.
-            if (natural(block, level.getBlockDataAt(x, y, z)) || cn.nukkit.utils.Rail.isRailBlock(block)) return null;
+            // The layers under the rail are read as they are, gravel and all; elsewhere land is not part of the line.
+            if ((up < 0 ? LOOSE.contains(block) : natural(block, level.getBlockDataAt(x, y, z))) || cn.nukkit.utils.Rail.isRailBlock(block)) return null;
             return new int[]{block, level.getBlockDataAt(x, y, z)};
         });
         return section.size() == 0 ? null : section;
@@ -260,7 +264,10 @@ final class RailBuilder implements Listener {
         var changes = new ArrayList<Change>();
         // The support goes first, so that no rail is ever without ground.
         for (var part : List.of(check.support(), check.rails()))
-            part.forEach((pos, block) -> {
+            // From below, so that what falls always has something under it.
+            part.entrySet().stream().sorted(java.util.Comparator.comparingInt(e -> e.getKey().y())).forEach(entry -> {
+                var pos = entry.getKey();
+                var block = entry.getValue();
                 changes.add(new Change(pos, level.getBlockIdAt(pos.x(), pos.y(), pos.z()),
                         level.getBlockDataAt(pos.x(), pos.y(), pos.z()), block[0], block[1]));
                 level.setBlock(new Vector3(pos.x(), pos.y(), pos.z()), Block.get(block[0], block[1]), true, false);
