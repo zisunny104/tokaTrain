@@ -39,7 +39,10 @@ public final class Main extends PluginBase {
         builder = new RailBuilder(this);
         getServer().getPluginManager().registerEvents(builder, this);
         getServer().getPluginManager().registerEvents(signs, this);
-        if (!signs.register()) getLogger().warning(messages.text("sign.noService"));
+        // tokaSigns may be enabled after this plugin: try once more when every plugin is up.
+        if (!signs.register()) getServer().getScheduler().scheduleDelayedTask(this, () -> {
+            if (!signs.register()) getLogger().warning(messages.text("sign.noService"));
+        }, 1);
         getServer().getPluginManager().registerEvents(new Fares(this), this);
         var completion = new Completion(this);
         completion.refresh();
