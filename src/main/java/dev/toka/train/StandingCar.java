@@ -58,6 +58,9 @@ final class StandingCar implements Listener {
     /** Counts the door changes, so that doors somebody else has moved since are not shut by an earlier click. */
     private int doorChange;
     private final Map<String, Integer> clicked = new HashMap<>();
+    /** Read back as on its way when the server stopped: the blocks have to be built again where it left from. */
+    private boolean away;
+
     boolean exists() {
         return place != null;
     }
@@ -123,6 +126,7 @@ final class StandingCar implements Listener {
         remember(new Place(config.getString("world"), new Track.Pos(config.getInt("x"), y, config.getInt("z")),
                 Track.Side.valueOf(config.getString("heading")), config.getInt("cars", 1), config.getBoolean("shell", false)));
         open = config.getInt("doors", 0);
+        away = config.getBoolean("away", false);
         for (String text : config.getStringList("kept")) cells.remove(position(text.split(",")));
         for (String text : config.getStringList("rails")) {
             String[] part = text.split(",");
@@ -162,8 +166,8 @@ final class StandingCar implements Listener {
     private void write() {
         Config config = new Config(file, Config.YAML);
         var all = new java.util.LinkedHashMap<String, Object>();
-        // A set on its way is not written down: should the server stop, the rails are already back.
-        if (place != null && drive == null) {
+        // A set on its way is written down where it left from: should the server stop, it stands there again.
+        if (place != null) {
             all.put("world", place.world());
             all.put("x", place.origin().x());
             all.put("y", place.origin().y());
@@ -172,6 +176,9 @@ final class StandingCar implements Listener {
             all.put("cars", place.cars());
             all.put("format", 2);
             all.put("shell", place.shell());
+        }
+        if (place != null && drive != null) all.put("away", true);
+        else if (place != null) {
             all.put("doors", open);
             all.put("kept", CarLayout.cells(place.heading(), place.cars()).stream()
                     .map(c -> new Track.Pos(place.origin().x() + c.x(), place.origin().y() + c.y(), place.origin().z() + c.z()))
@@ -383,7 +390,9 @@ final class StandingCar implements Listener {
     void refresh() {
         status();
         Level level = level();
-        if (level == null || drive != null || !place.shell() || !CarModel.registered()) return;
+        if (level == null || drive != null) return;
+        if (away && !restore(level)) return;
+        if (!place.shell() || !CarModel.registered()) return;
         if (!skins.isEmpty() && skins.stream().noneMatch(skin -> skin.entity().closed)) return;
         hide();
         Track.Side heading = place.heading();
@@ -401,6 +410,23 @@ final class StandingCar implements Listener {
             if (i == 0) skin(level, position, i, true, CarModel.FRONT);
             if (i == place.cars() - 1) skin(level, position, i, false, CarModel.BACK);
         }
+    }
+
+    /** Builds the blocks of a set read back as on its way; false while the ground is taken, to be tried again. */
+    private boolean restore(Level level) {
+        for (Track.Pos pos : cells.keySet())
+            if (!level.loadChunk(pos.x() >> 4, pos.z() >> 4, false)) return false;
+        if (survey(level, place.origin(), place.heading()) != null) {
+            remember(place);
+            return false;
+        }
+        away = false;
+        open = 0;
+        write();
+        cells.forEach((pos, cell) -> {
+            if (cell.id() != 0) level.setBlock(at(pos), Block.get(cell.id(), cell.data()), true, false);
+        });
+        return true;
     }
 
     /** @param backward whether it looks toward the head of the set, which is the way the set drives */
