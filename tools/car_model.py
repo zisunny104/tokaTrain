@@ -13,7 +13,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 PACK = Path(__file__).resolve().parent.parent / 'src/main/resources/assets/resource_pack'
-VERSION = [0, 15, 0]
+VERSION = [0, 16, 0]
 
 COLOURS = {
     'body': (214, 218, 222), 'stripe': (36, 84, 160), 'roof': (66, 70, 78), 'door': (224, 122, 40),
@@ -209,13 +209,19 @@ def indicators(open_right, open_left):
             box('signal' if lit else 'unlit', x0, x1, 36.5, 39, z0 + 13, z0 + 19)
 
 
-def cover(lamp='light'):
-    """The shut door in the gangway at an outer end of the set, drawn for the front."""
+def cover(lamp='light', shut=True):
+    """
+    The door in the gangway at an outer end of the set, drawn for the front. The lamps beside it stay when it is open,
+    the leaf then standing aside against the end wall.
+    """
     cubes.clear()
-    box('inside', -9, 9, 0, 18, -102, -100.5)
-    box('inside', -9, 9, 30, 33, -102, -100.5)
-    both('inside', 6, 9, 18, 30, -102, -100.5)
-    box('glass', -6, 6, 18, 30, -101.5, -101)
+    if shut:
+        box('inside', -9, 9, 0, 18, -102, -100.5)
+        box('inside', -9, 9, 30, 33, -102, -100.5)
+        both('inside', 6, 9, 18, 30, -102, -100.5)
+        box('glass', -6, 6, 18, 30, -101.5, -101)
+    else:
+        box('inside', 9, 10.5, 0, 33, -106, -104)
     # lamps on the end wall: white at the front of the set, red at its back
     for y0, y1 in ((3, 8), (34.5, 38)):
         # a rim standing proud of the end wall, the lamp lying deep inside it
@@ -231,7 +237,8 @@ GEOMETRIES = {'closed': lambda: car(), 'left': lambda: car(open_left=True), 'rig
               'tail': lambda: cover('tail'),
               'head': lambda: car(head=True), 'head_left': lambda: car(open_left=True, head=True),
               'head_right': lambda: car(open_right=True, head=True), 'head_both': lambda: car(True, True, head=True),
-              'pantograph': pantograph}
+              'pantograph': pantograph, 'cover_open': lambda: cover(shut=False),
+              'tail_open': lambda: cover('tail', shut=False)}
 
 
 def uv(colour):

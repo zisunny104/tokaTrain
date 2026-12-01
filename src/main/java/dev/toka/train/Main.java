@@ -97,9 +97,9 @@ public final class Main extends PluginBase {
     }
 
     /** A passing word to somebody aboard, above the hotbar: the chat would fill up with these. */
-    void hint(Player player, String key) {
+    void hint(Player player, String key, Object... args) {
         if (key.equals("car.OK")) return;
-        String text = messages.text(key);
+        String text = messages.text(key, args);
         // Longer ones stay longer.
         int stay = Math.max(40, Math.min(160, text.length() * 2));
         hintUntil.put(player.getName(), getServer().getTick() + stay + 15);
@@ -155,7 +155,7 @@ public final class Main extends PluginBase {
         return true;
     }
 
-    /** /train car place|show [cars]|remove|open left|right|both|close: the standing cars being tried out. */
+    /** /train car place|show [cars]|remove|open left|right|both|front|rear|close|start|stop|turn|back: the standing cars. */
     private void car(CommandSender sender, String[] args) {
         StandingCar.Result result;
         String action = args[1].toLowerCase(Locale.ROOT);
@@ -182,15 +182,21 @@ public final class Main extends PluginBase {
             case "start" -> result = car.depart();
             case "turn" -> result = car.turn();
             case "back" -> result = car.back();
-            case "stop" -> result = car.brake();
+            case "stop" -> result = car.park();
             case "open" -> {
                 String side = args[2].toLowerCase(Locale.ROOT);
-                if (!java.util.List.of("left", "right", "both").contains(side)) {
+                if (!java.util.List.of("left", "right", "both", "front", "rear").contains(side)) {
                     tell(sender, "cmd.usage");
                     return;
                 }
                 // The front is the end set down from: the train faces against that way, so its sides are the other way round.
-                result = car.doors(side.equals("left") ? 1 : side.equals("right") ? -1 : 0, true);
+                result = car.doors(switch (side) {
+                    case "left" -> 1;
+                    case "right" -> -1;
+                    case "front" -> CarLayout.FRONT_DOOR;
+                    case "rear" -> CarLayout.REAR_DOOR;
+                    default -> 0;
+                }, true);
             }
             default -> {
                 tell(sender, "cmd.usage");

@@ -14,7 +14,13 @@ final class CarLayout {
     private static final int ORANGE = 1, GRAY = 7, BLUE = 11, BLACK = 15;
     private static final int OPEN = 8;
 
-    /** @param side -1 for a block of the left doors, 1 of the right doors, 0 otherwise; id 0 is room that has to stay free */
+    /** The doors shutting the way through at the two outer ends of a set: at the head, and at the other end. */
+    static final int FRONT_DOOR = 2, REAR_DOOR = 3;
+
+    /**
+     * @param side -1 for a block of the left doors, 1 of the right doors, {@link #FRONT_DOOR} or {@link #REAR_DOOR} for
+     *             one of an end door, 0 otherwise; id 0 is room that has to stay free
+     */
     record Cell(int x, int y, int z, int id, int data, int side) {}
 
     private CarLayout() {}
@@ -27,6 +33,26 @@ final class CarLayout {
     /** Whether a block of a car is one of its side windows. */
     static boolean window(Cell cell) {
         return cell.id() == WINDOW;
+    }
+
+    /** The bit a door has among the open ones. */
+    static int doorBit(int side) {
+        return switch (side) {
+            case -1 -> 1;
+            case 1 -> 2;
+            case FRONT_DOOR -> 4;
+            case REAR_DOOR -> 8;
+            default -> 0;
+        };
+    }
+
+    /**
+     * Whether a request for a side reaches a door: 0 means both side doors when opening, and every door there is when
+     * shutting.
+     */
+    static boolean reaches(int asked, boolean open, int door) {
+        if (door == 0) return false;
+        return asked == 0 ? !open || door == -1 || door == 1 : asked == door;
     }
 
     /** Position in the body (1 to 11) of the two doors, each two wide. */
@@ -52,6 +78,52 @@ final class CarLayout {
             case SOUTH -> 2;
             case NORTH -> 3;
         };
+    }
+
+    /**
+     * A seat counted in the car it is in: forward of its middle and right of the way, both as the set drives, which is
+     * against the heading. {@code driver} marks the chair of the driver.
+     */
+    record Spot(int car, double forward, double right, boolean driver) {
+        /** How far along the set from the head end, in the heading. */
+        double along() {
+            return car * LENGTH + LENGTH / 2 - forward;
+        }
+    }
+
+    static List<Spot> spots(Track.Side heading, int cars) {
+        Track.Side right = right(heading);
+        List<Spot> spots = new ArrayList<>();
+        for (Cell cell : cells(heading, cars)) {
+            if (!bench(cell) || cell.y() != 1) continue;
+            int along = cell.x() * heading.dx + cell.z() * heading.dz, across = cell.x() * right.dx + cell.z() * right.dz;
+            int car = along / LENGTH;
+            spots.add(new Spot(car, car * LENGTH + LENGTH / 2 - along, -across, along == 2 && across == 1));
+        }
+        return spots;
+    }
+
+    /**
+     * The seat for somebody who clicked the set at a place: the driver's chair when asked for and free, else the free
+     * passenger seat closest to the place; null when none is free.
+     */
+    static Spot pick(List<Spot> spots, java.util.function.Predicate<Spot> free, boolean chair, int car, double forward, double right) {
+        double along = car * LENGTH + LENGTH / 2 - forward;
+        Spot best = null;
+        double distance = Double.MAX_VALUE;
+        for (Spot spot : spots) {
+            if (!free.test(spot)) continue;
+            if (spot.driver()) {
+                if (chair) return spot;
+                continue;
+            }
+            double a = spot.along() - along, b = spot.right() - right, near = a * a + b * b;
+            if (near < distance) {
+                best = spot;
+                distance = near;
+            }
+        }
+        return best;
     }
 
     static Track.Side right(Track.Side heading) {
@@ -81,7 +153,8 @@ final class CarLayout {
                 cells.add(new Cell(x, 3, z, CONCRETE, connection ? BLUE : BLACK, 0));
                 for (int y = 1; y <= 2; y++) {
                     if (across == 0 && !end) cells.add(new Cell(x, y, z, 0, 0, 0));
-                    else if (connection) cells.add(new Cell(x, y, z, CONCRETE, BLUE, 0));
+                    else if (connection) cells.add(new Cell(x, y, z, CONCRETE, BLUE,
+                            across != 0 ? 0 : step == 0 ? FRONT_DOOR : REAR_DOOR));
                     else if (door(along)) cells.add(new Cell(x, y, z, DOOR, panel(outward), across));
                     else if (y == 1 && step <= 2) {
                         // Forward is against the heading, so the driver's left is the right of the heading.

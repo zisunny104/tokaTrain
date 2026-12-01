@@ -71,15 +71,19 @@ public final class CarSeat extends CarModel implements EntityRideable {
             if (entity instanceof Player player && player.isOnline() && player.isAlive() && player.riding == null
                     && player.level == level && player.distanceSquared(this) < 25) {
                 // Whether one may get up is asked of the car, so it cannot disagree with what the car is doing.
-                // The driver gets up from the desk instead.
-                if (car.held() || driver) {
+                if (car.held()) {
                     mountEntity(player);
                     car.keptSeated(this, player);
                     return;
                 }
-                // The way out is known only while the car stands as blocks.
-                if (car.resting()) player.teleport(aisle);
+                if (driver) {
+                    driver = false;
+                    plugin.hotbar().restore(player);
+                }
+                // The way out is known while the car stands as blocks, or halted on the line.
+                if (car.resting() || car.halted()) player.teleport(aisle);
             }
+            car.gotUp(this);
             close();
         }, 1);
         return true;

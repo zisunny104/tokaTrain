@@ -21,7 +21,9 @@
     "head_left": "geometry.toka_car_head_left",
     "head_right": "geometry.toka_car_head_right",
     "head_both": "geometry.toka_car_head_both",
-    "pantograph": "geometry.toka_car_pantograph"
+    "pantograph": "geometry.toka_car_pantograph",
+    "cover_open": "geometry.toka_car_cover_open",
+    "tail_open": "geometry.toka_car_tail_open"
    },
    "render_controllers": [
     "controller.render.toka_car"

@@ -32,6 +32,11 @@ final class CarPath {
         points.add(point);
     }
 
+    /** Forgets every rail from that one on. */
+    void truncate(int size) {
+        points.subList(size, points.size()).clear();
+    }
+
     int size() {
         return points.size();
     }

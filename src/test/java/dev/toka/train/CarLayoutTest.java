@@ -22,6 +22,35 @@ public class CarLayoutTest {
         assertEquals(java.util.List.of(0, CarLayout.LENGTH * 3 - 1), shut);
     }
 
+    @Test public void endDoorsOpenOneByOneAndShutWithTheRest() {
+        var cells = CarLayout.cells(Track.Side.SOUTH, 2);
+        assertEquals(2, cells.stream().filter(c -> c.side() == CarLayout.FRONT_DOOR).count());
+        assertEquals(2, cells.stream().filter(c -> c.side() == CarLayout.REAR_DOOR && c.z() == CarLayout.LENGTH * 2 - 1).count());
+        // "both" opens the side doors only; shutting everything reaches the end doors too
+        org.junit.Assert.assertFalse(CarLayout.reaches(0, true, CarLayout.FRONT_DOOR));
+        org.junit.Assert.assertTrue(CarLayout.reaches(0, false, CarLayout.REAR_DOOR));
+        org.junit.Assert.assertTrue(CarLayout.reaches(0, true, -1));
+        org.junit.Assert.assertFalse(CarLayout.reaches(1, false, CarLayout.FRONT_DOOR));
+        assertEquals(15, java.util.stream.IntStream.of(-1, 1, CarLayout.FRONT_DOOR, CarLayout.REAR_DOOR).map(CarLayout::doorBit).sum());
+    }
+
+    @Test public void boardingAHaltedSetPicksTheChairOrTheNearestFreeBench() {
+        for (var heading : Track.Side.values()) {
+            var spots = CarLayout.spots(heading, 2);
+            assertEquals(1, spots.stream().filter(CarLayout.Spot::driver).count());
+            assertEquals(0, spots.stream().filter(CarLayout.Spot::driver).findFirst().orElseThrow().car());
+        }
+        var spots = CarLayout.spots(Track.Side.SOUTH, 2);
+        var chair = CarLayout.pick(spots, s -> true, true, 0, 4, 0);
+        org.junit.Assert.assertTrue(chair.driver());
+        var bench = CarLayout.pick(spots, s -> true, false, 0, 4, -1);
+        org.junit.Assert.assertFalse(bench.driver());
+        var other = CarLayout.pick(spots, s -> !s.equals(bench), false, 0, 4, -1);
+        org.junit.Assert.assertNotEquals(bench, other);
+        assertEquals(1, CarLayout.pick(spots, s -> true, false, 1, 0, 1).car());
+        org.junit.Assert.assertNull(CarLayout.pick(spots, s -> false, true, 0, 0, 0));
+    }
+
     @Test public void rightOfNorthIsEast() {
         var door = CarLayout.cells(Track.Side.NORTH, 1).stream().filter(c -> c.side() == 1).findFirst().orElseThrow();
         assertEquals(1, door.x());

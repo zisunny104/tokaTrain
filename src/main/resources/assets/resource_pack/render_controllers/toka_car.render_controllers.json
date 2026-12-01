@@ -15,7 +15,9 @@
       "Geometry.head_left",
       "Geometry.head_right",
       "Geometry.head_both",
-      "Geometry.pantograph"
+      "Geometry.pantograph",
+      "Geometry.cover_open",
+      "Geometry.tail_open"
      ]
     }
    },

@@ -42,7 +42,7 @@ final class Completion {
         var car = word("action", "TokaTrainCar", "car");
         forms.add(new CommandParameter[]{car, word("what", "TokaTrainCarPlace", "show", "place"), cars});
         forms.add(new CommandParameter[]{car, word("what", "TokaTrainCarDoors", "open"),
-                word("side", "TokaTrainCarSide", "left", "right", "both")});
+                word("side", "TokaTrainCarSide", "left", "right", "both", "front", "rear")});
         forms.add(new CommandParameter[]{car, word("what", "TokaTrainCarDo", "start", "stop", "turn", "back", "close", "remove", "delete")});
         var build = word("action", "TokaTrainBuild", "build");
         forms.add(new CommandParameter[]{build, word("step", "TokaTrainBuildStep", "straight", "up", "down", "station"),

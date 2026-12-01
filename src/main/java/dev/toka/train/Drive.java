@@ -1,8 +1,5 @@
 package dev.toka.train;
 
-import cn.nukkit.block.Block;
-import cn.nukkit.level.Level;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -11,6 +8,19 @@ import java.util.List;
  * where it started, and the tail of a set at position s is on rail s, its head on rail s + length - 1.
  */
 final class Drive {
+    /**
+     * What a tick came to: on its way; held by a chunk ahead that is not loaded; brought to a stand on the way; at the
+     * place it was to stop at; or at the end of the line.
+     */
+    enum State { MOVING, WAITING, STOPPED, ARRIVED, END }
+
+    /** What the run asks of the world besides the rails. */
+    interface Ground {
+        boolean powered(Track.Pos pos);
+
+        boolean loaded(int chunkX, int chunkZ);
+    }
+
     private static final double ACCELERATION = 0.004;
     /** What running without power or brake loses each tick: from 0.4 to a halt takes about 40 seconds. */
     private static final double COASTING = 0.0005;
@@ -19,13 +29,13 @@ final class Drive {
 
     final CarPath path = new CarPath();
     private final List<Track.Pos> blocks = new ArrayList<>();
-    private final Level level;
+    private final Ground ground;
     private final Track.Rails rails;
     private final int length;
     private final boolean stations;
     /** Whether the cars fit as blocks with the head on a rail, heading from there toward the tail. */
     private final java.util.function.BiPredicate<Track.Pos, Track.Side> fits;
-    private boolean reversing, searchedEnd;
+    private boolean reversing;
     /** A lever at or below this brakes as hard as there is, whatever else was asked. */
     static final double EMERGENCY = -8;
 
@@ -36,14 +46,15 @@ final class Drive {
     private boolean asked;
     /** The position to stop at, or -1 while none is known. */
     private int target = -1;
-    private boolean end, left, halted;
+    private boolean end, left;
     private int scanned;
 
     /** @param straight the rails under the set, from its tail to its head */
-    Drive(Level level, List<Track.Pos> straight, boolean stations, java.util.function.BiPredicate<Track.Pos, Track.Side> fits) {
+    Drive(Track.Rails rails, Ground ground, List<Track.Pos> straight, boolean stations,
+            java.util.function.BiPredicate<Track.Pos, Track.Side> fits) {
         this.fits = fits;
-        this.level = level;
-        this.rails = Trains.rails(level);
+        this.ground = ground;
+        this.rails = rails;
         this.length = straight.size();
         this.stations = stations;
         straight.forEach(this::add);
@@ -62,8 +73,8 @@ final class Drive {
             Track.Pos next = Track.onward(rails, blocks.get(blocks.size() - 2), current);
             if (next == null) {
                 // An unloaded chunk is not the end of the line.
-                if (level.getChunkIfLoaded((current.x() + Integer.signum(current.x() - blocks.get(blocks.size() - 2).x())) >> 4,
-                        (current.z() + Integer.signum(current.z() - blocks.get(blocks.size() - 2).z())) >> 4) != null) end = true;
+                if (ground.loaded((current.x() + Integer.signum(current.x() - blocks.get(blocks.size() - 2).x())) >> 4,
+                        (current.z() + Integer.signum(current.z() - blocks.get(blocks.size() - 2).z())) >> 4)) end = true;
                 return;
             }
             add(next);
@@ -103,8 +114,7 @@ final class Drive {
     }
 
     private boolean powered(int index) {
-        Track.Pos pos = blocks.get(index);
-        return level.getBlockIdAt(pos.x(), pos.y(), pos.z()) == Block.POWERED_RAIL;
+        return ground.powered(blocks.get(index));
     }
 
     /** Looks for the next station ahead: the set stops with its middle at the middle of the powered rails. */
@@ -139,47 +149,52 @@ final class Drive {
         return false;
     }
 
+    /** Whether a stop was asked for that the driver can still take back. */
+    boolean asked() {
+        return asked && !reversing;
+    }
+
+    /** Takes back a stop that was asked for: the lever is in charge again. */
+    void cancelStop() {
+        if (!asked()) return;
+        asked = false;
+        target = -1;
+    }
+
     /**
-     * Moves on by one tick. True once it has come to rest, either at its stop or where the line gives no way on.
+     * Moves on by one tick. It comes to rest where it was to stop, where the line gives no way on, or where the driver
+     * brings it to a stand; it is never sent anywhere it was not asked to go.
      *
      * @param lever what the driver does: above 0 speeds up, below 0 brakes, 0 coasts
      */
-    boolean tick(double lever, double most) {
+    State tick(double lever, double most) {
         if (reversing) {
             speed = 0.1;
             position = Math.max(target, position - speed);
-            if (position > target) return false;
+            if (position > target) return State.MOVING;
             speed = 0;
             reversing = false;
-            return true;
+            return State.ARRIVED;
         }
         extend();
         findStation();
         double limit = blocks.size() - length;
-        // Searched once: looking for room is not for every tick.
-        if (end && target < 0 && !searchedEnd) {
-            searchedEnd = true;
-            for (int at = (int) limit; at >= position; at--) {
-                if (canStand(at)) {
-                    target = at;
-                    break;
-                }
-            }
-        }
         double goal = target >= 0 ? target : limit;
         double braking = Math.sqrt(2 * ACCELERATION * Math.max(0, goal - position));
         double wanted = lever <= EMERGENCY ? speed + ACCELERATION * EMERGENCY
                 : !manual || asked ? speed + ACCELERATION
                 : speed + (lever > 0 ? ACCELERATION * lever / 2 : lever < 0 ? ACCELERATION * lever : -COASTING);
+        double before = speed;
         // Never faster than it can still stop at the goal from, and not so slow near it that it never gets there.
         speed = Math.max(0, Math.min(Math.min(most, wanted), Math.max(0.02, braking)));
-        // Braked to a stand on the way: it waits there for the lever.
-        if (speed == 0 && position < goal) return false;
+        if (speed == 0 && position < goal) return before > 0 || lever < 0 ? State.STOPPED : State.MOVING;
         position = Math.min(goal, position + speed);
-        if (position < goal) return false;
+        if (position < goal) return State.MOVING;
         speed = 0;
-        // Waiting for chunks ahead is not an arrival.
-        return target >= 0 || end;
+        if (target >= 0) return State.ARRIVED;
+        if (end) return State.END;
+        // Waiting for chunks ahead is not an arrival, but the brake still brings it to a stand.
+        return lever < 0 ? State.STOPPED : State.WAITING;
     }
 
     /** Goes back to the last place behind where the set can stand. False when there is none. */
@@ -195,12 +210,46 @@ final class Drive {
         return false;
     }
 
-    /** Forgets where it was going to stop, to drive on after it could not stand. */
+    /**
+     * Forgets where it was going to stop and reads the line beyond the head again, to drive on from a halt: a switch may
+     * have been set the other way since.
+     */
     void resume() {
         target = -1;
         asked = false;
         reversing = false;
-        searchedEnd = false;
+        speed = 0;
+        int keep = (int) Math.ceil(position) + length;
+        if (keep < blocks.size()) {
+            blocks.subList(keep, blocks.size()).clear();
+            path.truncate(keep);
+        }
+        end = false;
+        scanned = Math.max(length, Math.min(scanned, blocks.size()));
+        extend();
+    }
+
+    /** Moves onto the rail it is partly on where the set can stand, the nearer one first; false when neither takes it. */
+    boolean settle() {
+        int below = (int) Math.floor(position), above = (int) Math.ceil(position);
+        int near = position - below < 0.5 ? below : above;
+        for (int at : new int[]{near, near == below ? above : below}) {
+            if (!canStand(at)) continue;
+            position = at;
+            speed = 0;
+            return true;
+        }
+        return false;
+    }
+
+    /** How many rails are left before the end of the line, or -1 while no end is in sight. */
+    int remaining() {
+        return end ? (int) Math.floor(blocks.size() - length - position) : -1;
+    }
+
+    /** The rail the head is on or just past. */
+    Track.Pos front() {
+        return blocks.get(Math.min(blocks.size() - 1, (int) position + length - 1));
     }
 
     /** Where it is and what the rails there are like, for the log. */
