@@ -28,6 +28,17 @@ final class Routes {
     }
 
     private final File file;
+
+    /** The file's modification time as this object last read or wrote it; a hand edit makes it differ. */
+    private long stamp;
+
+    boolean changedOnDisk() {
+        return file.exists() && file.lastModified() != stamp;
+    }
+
+    private void touched() {
+        stamp = file.exists() ? file.lastModified() : 0;
+    }
     private final Map<String, Route> routes = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 
     Routes(File file) {
@@ -41,6 +52,7 @@ final class Routes {
 
     void load() {
         routes.clear();
+        touched();
         if (!file.exists()) return;
         Config config = new Config(file, Config.YAML);
         for (String name : config.getKeys(false)) {
@@ -101,5 +113,6 @@ final class Routes {
         });
         config.setAll(all);
         config.save();
+        touched();
     }
 }

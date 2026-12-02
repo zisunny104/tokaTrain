@@ -25,10 +25,12 @@ final class Completion {
         if (routes.equals(shown) || !(plugin.getCommand("train") instanceof Command command)) return;
         shown = List.copyOf(routes);
         var forms = new ArrayList<CommandParameter[]>();
-        forms.add(new CommandParameter[]{word("action", "TokaTrainBasic", "help", "list", "bind", "clear", "reload")});
+        forms.add(new CommandParameter[]{word("action", "TokaTrainBasic", "help", "list", "bind", "clear", "reload", "status")});
         var route = named("route", "TokaTrainRoute", routes);
         var cars = CommandParameter.newType("cars", true, CommandParamType.INT);
         forms.add(new CommandParameter[]{word("action", "TokaTrainRun", "run"), route, cars});
+        forms.add(new CommandParameter[]{word("action", "TokaTrainInfo", "info"), route});
+        forms.add(new CommandParameter[]{word("action", "TokaTrainRename", "rename"), route, CommandParameter.newType("newName", CommandParamType.STRING)});
         var schedule = word("action", "TokaTrainSchedule", "schedule");
         forms.add(new CommandParameter[]{schedule, route, CommandParameter.newType("seconds", CommandParamType.INT), cars});
         forms.add(new CommandParameter[]{schedule, route, word("off", "TokaTrainOff", "off"), cars});

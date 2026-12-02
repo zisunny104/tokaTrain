@@ -48,6 +48,14 @@ public final class Main extends PluginBase {
         completion.refresh();
         getServer().getScheduler().scheduleRepeatingTask(this, completion::refresh, 100);
         getServer().getScheduler().scheduleRepeatingTask(this, trains::tick, 1);
+        getServer().getScheduler().scheduleRepeatingTask(this, this::writeStatus, 1200);
+        // A hand edit of routes.yml is picked up without /train reload.
+        getServer().getScheduler().scheduleRepeatingTask(this, () -> {
+            if (routes.changedOnDisk()) {
+                routes.load();
+                getLogger().info("§broutes.yml §a已重新讀取，共 §a" + routes.names().size() + " §b條");
+            }
+        }, 100);
         getServer().getScheduler().scheduleRepeatingTask(this, cars::refresh, 20);
         getServer().getScheduler().scheduleRepeatingTask(this, recorder::tick, 4);
         getServer().getScheduler().scheduleRepeatingTask(this, signs::poll, 5);
@@ -133,6 +141,12 @@ public final class Main extends PluginBase {
                 case "record" -> record(sender, args);
                 case "schedule" -> schedule(sender, args);
                 case "delete", "remove" -> tell(sender, routes.remove(args[1]) ? "route.deleted" : "result.NO_ROUTE", args[1]);
+                case "info" -> info(sender, args[1]);
+                case "status" -> {
+                    writeStatus();
+                    tell(sender, "state.line", getDescription().getVersion(), routes.names().size(), trains.count());
+                }
+                case "rename" -> rename(sender, args[1], args[2]);
                 case "bind" -> bind(sender);
                 case "car" -> car(sender, args);
                 case "build" -> {
@@ -145,6 +159,7 @@ public final class Main extends PluginBase {
                     messages.language(getConfig().getString("language", "zh-TW"));
                     messages.reload();
                     routes.load();
+                    writeStatus();
                     tell(sender, "reloaded");
                 }
                 default -> tell(sender, "cmd.usage");
@@ -153,6 +168,52 @@ public final class Main extends PluginBase {
             tell(sender, "cmd.usage");
         }
         return true;
+    }
+
+    private void info(CommandSender sender, String name) {
+        var route = routes.get(name);
+        if (route == null) {
+            tell(sender, "result.NO_ROUTE", name);
+            return;
+        }
+        tell(sender, "route.line", name, route.world(), route.points().size(), route.stops().size(), route.every(), route.cars());
+        var stops = new java.util.ArrayList<String>();
+        route.stops().forEach((index, seconds) -> stops.add(index + ":" + seconds + "s"));
+        tell(sender, "route.stops", stops.isEmpty() ? "-" : String.join(" ", stops));
+    }
+
+    private void rename(CommandSender sender, String from, String to) {
+        var route = routes.get(from);
+        if (route == null) {
+            tell(sender, "result.NO_ROUTE", from);
+        } else if (!Routes.validName(to) || routes.get(to) != null) {
+            tell(sender, "route.badRename", to);
+        } else {
+            routes.put(to, route);
+            routes.remove(from);
+            tell(sender, "route.renamed", from, to);
+        }
+    }
+
+    /** Read-only state for the administrator: plugins/tokaTrain/status.json. */
+    void writeStatus() {
+        var json = new java.util.LinkedHashMap<String, Object>();
+        json.put("version", getDescription().getVersion());
+        json.put("time", java.time.Instant.now().toString());
+        json.put("routes", routes.names().size());
+        json.put("running", trains.count());
+        var timetable = new java.util.LinkedHashMap<String, Object>();
+        for (String name : routes.names()) {
+            var route = routes.get(name);
+            if (route.every() > 0) timetable.put(name, route.every() + "s x" + route.cars());
+        }
+        json.put("timetable", timetable);
+        try {
+            java.nio.file.Files.writeString(new File(getDataFolder(), "status.json").toPath(),
+                    new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(json), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException | RuntimeException failed) {
+            getLogger().warning("status.json: " + failed.getMessage());
+        }
     }
 
     /** /train car place|show [cars]|remove|open left|right|both|front|rear|close|start|stop|turn|back: the standing cars. */
