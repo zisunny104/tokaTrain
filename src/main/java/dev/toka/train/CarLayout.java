@@ -11,7 +11,7 @@ import java.util.List;
 final class CarLayout {
     static final int BODY = 11, LENGTH = BODY + 2;
     private static final int CONCRETE = 236, SEAT = 164, DOOR = 400, WINDOW = 167;
-    private static final int ORANGE = 1, GRAY = 7, BLUE = 11, BLACK = 15;
+    private static final int GRAY = 7, BLUE = 11, BLACK = 15;
     private static final int OPEN = 8;
 
     /** The doors shutting the way through at the two outer ends of a set: at the head, and at the other end. */
