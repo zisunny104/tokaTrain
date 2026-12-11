@@ -3,7 +3,10 @@ package dev.toka.train;
 import cn.nukkit.Player;
 import cn.nukkit.block.Block;
 import cn.nukkit.event.EventHandler;
+import cn.nukkit.event.EventPriority;
+import cn.nukkit.event.block.BlockBreakEvent;
 import cn.nukkit.event.Listener;
+import cn.nukkit.event.player.PlayerInteractEvent;
 import cn.nukkit.event.player.PlayerQuitEvent;
 import cn.nukkit.level.Level;
 import cn.nukkit.math.Vector3;
@@ -45,6 +48,14 @@ final class RailBuilder implements Listener {
     private final Main plugin;
     private final Map<String, Session> sessions = new HashMap<>();
     private final Map<String, Deque<Done>> done = new HashMap<>();
+    /** An end of a line chosen by tapping: where, and the way the builder faced then. */
+    private record End(Track.Pos pos, Track.Side facing) {}
+
+    /** The two ends being chosen in one world, either maybe not yet. */
+    private record Pick(String world, End first, End second, long when) {}
+
+    /** Who is choosing the ends of a line by tapping blocks. */
+    private final Map<String, Pick> picking = new HashMap<>();
 
     RailBuilder(Main plugin) {
         this.plugin = plugin;
@@ -54,14 +65,19 @@ final class RailBuilder implements Listener {
         String action = args[1].toLowerCase(Locale.ROOT);
         String name = player.getName();
         if (action.equals("start")) {
+            picking.remove(name);
+            start(player, new Track.Pos(player.getFloorX(), player.getFloorY(), player.getFloorZ()), Signs.facing(player.getYaw()), false);
+            return;
+        }
+        if (action.equals("pick")) {
             clear(player);
-            var start = new Track.Pos(player.getFloorX(), player.getFloorY(), player.getFloorZ());
-            var heading = Signs.facing(player.getYaw());
-            TrackSection section = read(player.getLevel(), start, heading);
-            sessions.put(name, new Session(player.getLevel().getFolderName(), new RailPlan(start, heading),
-                    section == null ? plain() : section, new LinkedHashSet<>()));
-            plugin.tell(player, "build.started", start.x(), start.y(), start.z(), plugin.text("side." + heading.name()));
-            plugin.tell(player, section == null ? "build.plain" : "build.section", section == null ? 0 : section.size());
+            picking.put(name, new Pick(player.getLevel().getFolderName(), null, null, 0));
+            plugin.tell(player, "pick.on");
+            return;
+        }
+        if (action.equals("cancel") && !sessions.containsKey(name) && picking.remove(name) != null) {
+            TrackFrames.clear(plugin, player);
+            plugin.tell(player, "build.cancelled");
             return;
         }
         if (action.equals("undo")) {
@@ -74,6 +90,7 @@ final class RailBuilder implements Listener {
             return;
         }
         if (action.equals("cancel")) {
+            picking.remove(name);
             clear(player);
             plugin.tell(player, "build.cancelled");
             return;
@@ -83,7 +100,10 @@ final class RailBuilder implements Listener {
             return;
         }
         switch (action) {
-            case "confirm" -> confirm(player, session);
+            case "confirm" -> {
+                picking.remove(name);
+                confirm(player, session);
+            }
             case "back" -> {
                 if (!session.plan().back()) plugin.tell(player, "build.empty");
                 else show(player, session);
@@ -144,6 +164,8 @@ final class RailBuilder implements Listener {
                 }
                 if (!rough(player, session)) show(player, session);
             }
+            case "to" -> route(player, session,
+                    new Track.Pos(player.getFloorX(), player.getFloorY(), player.getFloorZ()), Signs.facing(player.getYaw()));
             case "straight", "station" -> {
                 var kind = RailPlan.Kind.valueOf(action.toUpperCase(Locale.ROOT));
                 int count = args.length > 2 ? Integer.parseInt(args[2]) : 1;
@@ -158,6 +180,100 @@ final class RailBuilder implements Listener {
             }
             default -> plugin.tell(player, "cmd.usage");
         }
+    }
+
+    /** Begins a plan with its first rail at a position, taking the section of any line already there. */
+    private void start(Player player, Track.Pos at, Track.Side heading, boolean quiet) {
+        clear(player);
+        Level level = player.getLevel();
+        TrackSection section = read(level, at, heading);
+        int base = level.getBlockIdAt(at.x(), at.y() - 1, at.z()), data = level.getBlockDataAt(at.x(), at.y() - 1, at.z());
+        boolean based = TrackSection.slabFor(base, data) >= 0;
+        TrackSection used = section != null ? section : based ? new TrackSection(List.of()) : plain();
+        used = used.sided(base, data, part -> natural(part.id(), part.data()));
+        sessions.put(player.getName(), new Session(level.getFolderName(), new RailPlan(at, heading), used, new LinkedHashSet<>()));
+        if (quiet) return;
+        plugin.tell(player, "build.started", at.x(), at.y(), at.z(), plugin.text("side." + heading.name()));
+        if (section != null) plugin.tell(player, "build.section", section.size());
+        else if (!based) plugin.tell(player, "build.plain");
+        if (based) plugin.tell(player, "build.slabs");
+    }
+
+    /** From the end of the plan to a position, arriving there the way the builder faces. */
+    private boolean route(Player player, Session session, Track.Pos at, Track.Side facing) {
+        var level = player.getLevel();
+        // On a rail already there the line runs into it; else its last rail is laid at the position.
+        int id = level.getBlockIdAt(at.x(), at.y(), at.z());
+        var goal = at;
+        if (cn.nukkit.utils.Rail.isRailBlock(id)) {
+            int shape = level.getBlockDataAt(at.x(), at.y(), at.z()) & (id == Block.RAIL ? 15 : 7);
+            if (shape != (facing.dz != 0 ? 0 : 1)) {
+                plugin.tell(player, "to.rail");
+                return false;
+            }
+        } else {
+            goal = new Track.Pos(at.x() + facing.dx, at.y(), at.z() + facing.dz);
+        }
+        var answer = RailRoute.find(session.plan(), goal, facing);
+        if (answer.trouble() != null) {
+            plugin.tell(player, "to." + answer.trouble().name().toLowerCase(Locale.ROOT),
+                    java.util.Arrays.stream(answer.numbers()).boxed().toArray());
+            return false;
+        }
+        show(player, session);
+        var parts = new ArrayList<String>();
+        for (var leg : answer.legs()) {
+            if (leg.count() == 0) continue;
+            String part = plugin.text("part." + leg.kind().name(), leg.count());
+            if (leg.climb() != 0) part += plugin.text(leg.climb() > 0 ? "part.up" : "part.down", Math.abs(leg.climb()));
+            parts.add(part);
+        }
+        plugin.tell(player, "build.route", String.join("、", parts));
+        return true;
+    }
+
+    // As in a world editor: breaking a block marks the first end, clicking one the second.
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onTap(PlayerInteractEvent event) {
+        var action = event.getAction();
+        boolean first = action == PlayerInteractEvent.Action.LEFT_CLICK_BLOCK;
+        if (!picking.containsKey(event.getPlayer().getName()) || !first && action != PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK) return;
+        event.setCancelled();
+        pick(event.getPlayer(), event.getBlock(), first);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onBreak(BlockBreakEvent event) {
+        if (!picking.containsKey(event.getPlayer().getName())) return;
+        event.setCancelled();
+        pick(event.getPlayer(), event.getBlock(), true);
+    }
+
+    /** A tapped block marks an end of the line: a rail itself, else the place on top of the block. */
+    private void pick(Player player, Block block, boolean first) {
+        String name = player.getName(), world = player.getLevel().getFolderName();
+        Pick pick = picking.get(name);
+        boolean there = cn.nukkit.utils.Rail.isRailBlock(block.getId()) || block.canBeReplaced();
+        var end = new End(new Track.Pos(block.getFloorX(), block.getFloorY() + (there ? 0 : 1), block.getFloorZ()),
+                Signs.facing(player.getYaw()));
+        boolean here = pick.world().equals(world);
+        End old = here ? first ? pick.first() : pick.second() : null;
+        long now = System.currentTimeMillis();
+        // One tap can come more than once, as a click and as a break.
+        if (old != null && old.pos().equals(end.pos()) && now - pick.when() < 1000) return;
+        Pick next = new Pick(world, first ? end : here ? pick.first() : null, first ? here ? pick.second() : null : end, now);
+        clear(player);
+        picking.put(name, next);
+        plugin.tell(player, first ? "pick.first" : "pick.second", end.pos().x(), end.pos().y(), end.pos().z(),
+                plugin.text("side." + end.facing().name()));
+        if (next.first() == null || next.second() == null) {
+            TrackFrames.show(plugin, player, player.getLevel(), TrackFrames.boxes(List.of(end.pos())));
+            return;
+        }
+        start(player, next.first().pos(), next.first().facing(), true);
+        if (!route(player, sessions.get(name), next.second().pos(), next.second().facing()))
+            TrackFrames.show(plugin, player, player.getLevel(), java.util.stream.Stream.of(next.first(), next.second())
+                    .flatMap(one -> TrackFrames.boxes(List.of(one.pos())).stream()).toList());
     }
 
     /** Takes back what was just added, and says so, when coupled cars would miss each other badly on it. */
@@ -283,6 +399,7 @@ final class RailBuilder implements Listener {
         red.stream().limit(SHOWN_RED).forEach(pos -> ghosts.add(ghost(level, pos, Block.STAINED_GLASS, 14)));
         ghosts.forEach(block -> session.shown().add(new Track.Pos(block.getFloorX(), block.getFloorY(), block.getFloorZ())));
         if (!ghosts.isEmpty()) level.sendBlocks(new Player[]{player}, ghosts.toArray(new Block[0]));
+        TrackFrames.show(plugin, player, level, TrackFrames.boxes(session.plan().rails().stream().map(RailPlan.Rail::pos).toList()));
         report(player, level, session, check);
     }
 
@@ -408,6 +525,7 @@ final class RailBuilder implements Listener {
     private void clear(Player player) {
         Session session = sessions.remove(player.getName());
         if (session != null) hide(player, session);
+        TrackFrames.clear(plugin, player);
     }
 
     void clearAll() {
@@ -417,5 +535,6 @@ final class RailBuilder implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         sessions.remove(event.getPlayer().getName());
+        picking.remove(event.getPlayer().getName());
     }
 }

@@ -150,6 +150,37 @@ final class RailPlan {
         return true;
     }
 
+    /** Where the next rail would go. */
+    Track.Pos end() {
+        List<Rail> rails = rails();
+        if (rails.isEmpty()) return start;
+        Rail last = rails.get(rails.size() - 1);
+        Track.Side on = last.heading();
+        // A rising rail ends a block up; a falling one lies at the height it leads on at.
+        int y = last.pos().y() + (last.shape() == ascending(on) ? 1 : 0);
+        return new Track.Pos(last.pos().x() + on.dx, y, last.pos().z() + on.dz);
+    }
+
+    /** The way the line runs on from its end. */
+    Track.Side way() {
+        List<Rail> rails = rails();
+        return rails.isEmpty() ? heading : rails.get(rails.size() - 1).heading();
+    }
+
+    /** How many things were added, to go back to or to make one of. */
+    int marked() {
+        return marks.size();
+    }
+
+    void backTo(int mark) {
+        while (marks.size() > mark) back();
+    }
+
+    /** Makes everything added since then one step. */
+    void join(int mark) {
+        while (marks.size() > mark + 1) marks.remove(marks.size() - 1);
+    }
+
     List<Rail> rails() {
         List<Rail> rails = new ArrayList<>();
         int x = start.x(), y = start.y(), z = start.z();
@@ -199,12 +230,10 @@ final class RailPlan {
             path.add(new Line.Point(start.x() - heading.dx * i + .5, start.y(), start.z() - heading.dz * i + .5));
         for (Rail rail : rails)
             path.add(new Line.Point(rail.pos().x() + .5, rail.pos().y() + (Track.slope(rail.shape()) ? .5 : 0), rail.pos().z() + .5));
-        Rail last = rails.get(rails.size() - 1);
-        Track.Side on = last.heading();
-        // A rising rail ends a block up; a falling one lies at the height it leads on at.
-        int level = last.pos().y() + (last.shape() == ascending(on) ? 1 : 0);
-        for (int i = 1; i <= LEAD; i++)
-            path.add(new Line.Point(last.pos().x() + on.dx * i + .5, level, last.pos().z() + on.dz * i + .5));
+        Track.Pos next = end();
+        Track.Side on = way();
+        for (int i = 0; i < LEAD; i++)
+            path.add(new Line.Point(next.x() + on.dx * i + .5, next.y(), next.z() + on.dz * i + .5));
         double sideways = 0, height = 0, apart = 0, end = path.distance(path.size() - 1) - CarPath.COUPLER;
         for (double at = 3 * CarPath.COUPLER; at < end; at += 0.25) {
             var front = path.atLength(at);

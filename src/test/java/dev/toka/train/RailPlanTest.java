@@ -133,6 +133,77 @@ public class RailPlanTest {
         assertTrue(tried(p -> p.add(RailPlan.Kind.UP, 4)).tooMuch());
     }
 
+    /** A way found ends where and how it was asked, joins all along and suits coupled cars; one not found changes nothing. */
+    private static RailRoute.Answer routed(Track.Side heading, int x, int y, int z, Track.Side facing) {
+        var plan = new RailPlan(new Track.Pos(0, 64, 0), heading);
+        var goal = new Track.Pos(x, 64 + y, z);
+        var answer = RailRoute.find(plan, goal, facing);
+        if (answer.trouble() != null) {
+            assertEquals(0, plan.rails().size());
+            return answer;
+        }
+        assertEquals(goal, plan.end());
+        assertEquals(facing, plan.way());
+        joined(plan);
+        assertFalse(plan.strain().tooMuch());
+        assertEquals(1, plan.marked());
+        return answer;
+    }
+
+    @Test
+    public void aWayIsFoundForEveryKindOfGoal() {
+        var east = Track.Side.EAST;
+        assertEquals(null, routed(east, 60, 0, 0, east).trouble());
+        assertEquals(null, routed(east, 60, 4, 0, east).trouble());
+        assertEquals(null, routed(east, 60, 0, 5, east).trouble());
+        assertEquals(null, routed(east, 90, -3, -12, east).trouble());
+        assertEquals(null, routed(east, 70, 3, 80, east).trouble());
+        assertEquals(null, routed(east, 40, 0, 50, Track.Side.SOUTH).trouble());
+        assertEquals(null, routed(east, 70, 5, -60, Track.Side.NORTH).trouble());
+        assertEquals(null, routed(east, 10, 0, 60, Track.Side.WEST).trouble());
+        assertEquals(null, routed(east, -10, 2, -70, Track.Side.WEST).trouble());
+    }
+
+    @Test
+    public void everyAnswerAroundTheStartHoldsUp() {
+        int found = 0;
+        for (Track.Side heading : Track.Side.values())
+            for (Track.Side facing : Track.Side.values())
+                for (int x = -80; x <= 80; x += 31)
+                    for (int z = -80; z <= 80; z += 31)
+                        for (int y : new int[]{0, 3, -5})
+                            if (routed(heading, x, y, z, facing).trouble() == null) found++;
+        assertTrue("found " + found, found > 100);
+    }
+
+    @Test
+    public void whatCannotBeDoneSaysWhy() {
+        var east = Track.Side.EAST;
+        assertEquals(RailRoute.Trouble.THERE, routed(east, 0, 0, 0, east).trouble());
+        assertEquals(RailRoute.Trouble.BEHIND, routed(east, -20, 0, 0, east).trouble());
+        assertEquals(RailRoute.Trouble.SHIFT, routed(east, 10, 0, 8, east).trouble());
+        assertEquals(RailRoute.Trouble.CORNER, routed(east, 10, 0, 40, Track.Side.SOUTH).trouble());
+        assertEquals(RailRoute.Trouble.SIDE, routed(east, 0, 0, 20, Track.Side.WEST).trouble());
+        var steep = routed(east, 20, 15, 0, east);
+        assertEquals(RailRoute.Trouble.CLIMB, steep.trouble());
+        assertEquals(15, steep.numbers()[0]);
+        assertEquals(RailRoute.Trouble.LONG, routed(east, 400, 0, 0, east).trouble());
+    }
+
+    @Test
+    public void framesCoverTheWholeLine() {
+        var plan = new RailPlan(new Track.Pos(0, 64, 0), Track.Side.EAST);
+        plan.add(RailPlan.Kind.STRAIGHT, 10);
+        plan.add(RailPlan.Kind.RIGHT, RailPlan.CURVE);
+        var line = plan.rails().stream().map(RailPlan.Rail::pos).toList();
+        var boxes = TrackFrames.boxes(line);
+        assertEquals(4, boxes.size());
+        for (var pos : line)
+            assertTrue(boxes.stream().anyMatch(b -> pos.x() >= b[0] && pos.y() >= b[1] && pos.z() >= b[2]
+                    && pos.x() <= b[3] && pos.y() <= b[4] && pos.z() <= b[5]));
+        assertEquals(1, TrackFrames.boxes(java.util.List.of(line.get(0))).size());
+    }
+
     @Test
     public void backAndLimit() {
         var plan = new RailPlan(new Track.Pos(0, 64, 0), Track.Side.EAST);

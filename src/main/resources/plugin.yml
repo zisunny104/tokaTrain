@@ -1,9 +1,9 @@
 name: tokaTrain
 main: dev.toka.train.Main
-version: "0.16.0"
+version: "0.17.0"
 api: ["1.0.4"]
 load: POSTWORLD
-softdepend: [tokaEconomy, tokaSigns, tokaDisplay, tokaLand]
+softdepend: [tokaEconomy, tokaSigns, tokaDisplay, tokaLand, BoundingBoxAPI]
 commands:
   train:
     description: 礦車列車

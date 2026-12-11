@@ -38,6 +38,29 @@ final class TrackSection {
         return new TrackSection(parts);
     }
 
+    /** Light grey concrete and cobblestone, which each go with a slab of their own beside them. */
+    static int slabFor(int base, int data) {
+        return base == 236 && data == 8 ? 0 : base == 4 ? 3 : -1;
+    }
+
+    /**
+     * For a line on one of those base blocks: that block under the rail and its slab to either side, where the section
+     * has none. Land beside the rail counts as none. Any other base leaves the section as it is.
+     */
+    TrackSection sided(int base, int data, java.util.function.Predicate<Part> land) {
+        int slab = slabFor(base, data);
+        if (slab < 0) return this;
+        var all = new ArrayList<>(parts);
+        all.removeIf(part -> part.across() != 0 && part.up() == -1 && land.test(part));
+        if (all.stream().noneMatch(part -> part.across() == 0 && part.up() == -1)) all.add(new Part(0, -1, base, data));
+        for (int across : new int[]{-1, 1}) {
+            int side = across;
+            if (all.stream().noneMatch(part -> part.across() == side && (part.up() == -1 || part.up() == 0)))
+                all.add(new Part(across, -1, 44, slab));
+        }
+        return new TrackSection(all);
+    }
+
     int size() {
         return parts.size();
     }

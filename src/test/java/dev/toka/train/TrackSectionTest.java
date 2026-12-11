@@ -58,6 +58,25 @@ public class TrackSectionTest {
     }
 
     @Test
+    public void aBaseBlockBringsItsOwnSlabs() {
+        var plan = new RailPlan(new Track.Pos(0, 64, 0), Track.Side.EAST);
+        plan.add(RailPlan.Kind.STRAIGHT, 1);
+        var bare = new TrackSection(List.of());
+        var grey = bare.sided(236, 8, part -> false).along(plan.rails());
+        assertEquals(236, id(grey, 0, 63, 0));
+        assertEquals(0, grey.get(new Track.Pos(0, 63, 1))[1]);
+        assertEquals(44, id(grey, 0, 63, -1));
+        var cobble = bare.sided(4, 0, part -> false).along(plan.rails());
+        assertEquals(3, cobble.get(new Track.Pos(0, 63, -1))[1]);
+        // Land beside the rail gives way; what somebody built stays; any other base changes nothing.
+        var ground = new TrackSection(List.of(new TrackSection.Part(-1, -1, 2, 0), new TrackSection.Part(1, -1, 98, 0)));
+        var sided = ground.sided(4, 0, part -> part.id() == 2).along(plan.rails());
+        assertEquals(44, id(sided, 0, 63, -1));
+        assertEquals(98, id(sided, 0, 63, 1));
+        assertEquals(0, bare.sided(236, 7, part -> false).size());
+    }
+
+    @Test
     public void readsWhatStandsAround() {
         var section = TrackSection.read((across, up) -> up == -1 ? new int[]{236, 7} : null);
         assertEquals(3, section.size());
