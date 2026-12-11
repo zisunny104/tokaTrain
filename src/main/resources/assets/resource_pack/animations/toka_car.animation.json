@@ -1,0 +1,24 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.toka_car.tip": {
+   "loop": true,
+   "bones": {
+    "car": {
+     "rotation": [
+      "query.mark_variant > 0 ? query.mark_variant - 90 : 0",
+      0,
+      0
+     ]
+    },
+    "glass": {
+     "rotation": [
+      "query.mark_variant > 0 ? query.mark_variant - 90 : 0",
+      0,
+      0
+     ]
+    }
+   }
+  }
+ }
+}

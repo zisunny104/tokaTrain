@@ -42,11 +42,17 @@ final class StandingCar implements Listener {
     private Place place;
     /** Open doors: 1 the left ones, 2 the right ones. */
     private int open;
-    private record Skin(CarModel entity, int car, boolean backward) {}
+    /** @param car for a {@link CarModel#JOINT} the car behind the place it covers */
+    private record Skin(CarModel entity, int car, boolean backward, boolean joint) {}
 
     /** Somebody aboard a moving set: where the seat is in which car, forward of its middle and right of the way. */
     private record Rider(CarSeat seat, Player player, int car, double forward, double right) {}
 
+    /** Where the middle of each car was last worked out to be, and for what. */
+    private double[] middles = new double[0];
+    private Drive coupledDrive;
+    private double coupledAt;
+    private int coupledSize;
     private final java.util.List<Skin> skins = new java.util.ArrayList<>();
     private final java.util.List<Rider> riders = new java.util.ArrayList<>();
     /** The run of a set that has driven off; its blocks are not there while this is set. */
@@ -474,6 +480,17 @@ final class StandingCar implements Listener {
     }
 
     private void dress(Level level, Vector3 position, int car) {
+        if (car > 0) {
+            skin(level, position, car, false, CarModel.JOINT);
+            // It is made where the car is, which is loaded, and then moved to its place.
+            Skin joint = skins.get(skins.size() - 1);
+            if (drive == null) {
+                Track.Side heading = place.heading();
+                double along = car * CarLayout.LENGTH - 0.5;
+                carry(joint.entity(), place.origin().x() + heading.dx * along + 0.5, place.origin().y() + 1,
+                        place.origin().z() + heading.dz * along + 0.5, joint.entity().yaw);
+            }
+        }
         // The head car looks toward the head, which swaps which of its sides the door bits mean.
         if (car == 0) skin(level, position, car, true, CarModel.HEAD + ((open & 1) << 1 | (open & 2) >> 1));
         else skin(level, position, car, false, open & 3);
@@ -488,6 +505,8 @@ final class StandingCar implements Listener {
         for (Skin skin : skins) {
             if (skin.entity().closed) continue;
             CarPath.Pose pose = drive.path.atLength(middle(skin.car()));
+            if (skin.joint()) pose = CarPath.joint(drive.path.atLength(middle(skin.car() - 1)), pose);
+            skin.entity().tip(skin.backward() ? pose.pitch() : -pose.pitch());
             carry(skin.entity(), pose.x(), pose.y() + 1, pose.z(), (pose.yaw() + (skin.backward() ? 0 : 180)) % 360);
         }
     }
@@ -516,7 +535,7 @@ final class StandingCar implements Listener {
         skin.setRotation(yaw(backward ? place.heading().opposite() : place.heading()), 0);
         skin.shape(variant);
         skin.spawnToAll();
-        skins.add(new Skin(skin, car, backward));
+        skins.add(new Skin(skin, car, backward, variant == CarModel.JOINT));
     }
 
     /** Takes the entities away; the blocks stay. */
@@ -635,7 +654,8 @@ final class StandingCar implements Listener {
             CarPath.Pose pose = drive.path.atLength(middle(car));
             double dx = block.getFloorX() + 0.5 - pose.x(), dz = block.getFloorZ() + 0.5 - pose.z();
             double forward = dx * pose.dx() + dz * pose.dz(), right = dz * pose.dx() - dx * pose.dz();
-            if (Math.abs(forward) > CarLayout.LENGTH / 2.0 || Math.abs(right) > 1.6 || Math.abs(block.getFloorY() - pose.y()) > 2) continue;
+            if (Math.abs(forward) > CarLayout.LENGTH / 2.0 || Math.abs(right) > 1.6
+                    || Math.abs(block.getFloorY() - pose.y() - pose.slope() * forward) > 2) continue;
             event.setCancelled();
             int now = plugin.getServer().getTick();
             Integer last = clicked.put(player.getName(), now);
@@ -657,15 +677,15 @@ final class StandingCar implements Listener {
             return;
         }
         CarPath.Pose pose = drive.path.atLength(middle(spot.car()));
-        double[] at = pose.local(spot.forward(), spot.right());
-        CarSeat seat = mount(player, new Vector3(at[0], pose.y() + 1, at[1]), aisle(pose, spot.forward()), spot.driver());
+        double[] at = pose.point(spot.forward(), spot.right(), 0);
+        CarSeat seat = mount(player, new Vector3(at[0], at[1] + 1, at[2]), aisle(pose, spot.forward()), spot.driver());
         riders.add(new Rider(seat, player, spot.car(), spot.forward(), spot.right()));
         status();
     }
 
     private static Vector3 aisle(CarPath.Pose pose, double forward) {
-        double[] at = pose.local(forward, 0);
-        return new Vector3(at[0], pose.y() + 0.2, at[1]);
+        double[] at = pose.point(forward, 0, 0);
+        return new Vector3(at[0], at[1] + 0.2, at[2]);
     }
 
     /** Somebody who got up from a seat of a set on the line. */
@@ -903,8 +923,16 @@ final class StandingCar implements Listener {
     }
 
     private double middle(int car) {
-        // Counted back from the head by length, so cars keep their spacing on a diagonal.
-        return drive.path.distance(drive.position + CarLayout.LENGTH * place.cars() - 1) - CarLayout.LENGTH * car - CarLayout.LENGTH / 2;
+        if (drive != coupledDrive || drive.position != coupledAt || drive.path.size() != coupledSize || middles.length != place.cars()) {
+            coupledDrive = drive;
+            coupledAt = drive.position;
+            coupledSize = drive.path.size();
+            middles = new double[place.cars()];
+            // The head car is counted from the head by length; each other one is coupled to the car ahead of it.
+            middles[0] = drive.path.distance(drive.position + CarLayout.LENGTH * place.cars() - 1) - CarLayout.LENGTH / 2;
+            for (int i = 1; i < middles.length; i++) middles[i] = drive.path.follow(middles[i - 1]);
+        }
+        return middles[car];
     }
 
     private void move() {
@@ -928,8 +956,8 @@ final class StandingCar implements Listener {
         riders.removeIf(rider -> rider.seat().closed || !rider.player().isOnline());
         for (Rider rider : riders) {
             CarPath.Pose pose = drive.path.atLength(middle(rider.car()));
-            double[] at = pose.local(rider.forward(), rider.right());
-            carry(rider.seat(), at[0], pose.y() + 1, at[1], pose.yaw());
+            double[] at = pose.point(rider.forward(), rider.right(), 0);
+            carry(rider.seat(), at[0], at[1] + 1, at[2], pose.yaw());
         }
         switch (state) {
             case STOPPED -> halt(gone ? "noDriver" : "braked");

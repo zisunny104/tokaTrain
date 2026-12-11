@@ -42,9 +42,8 @@ public class TrackSectionTest {
 
     @Test
     public void aCurveIsFilledAllRound() {
-        var plan = new RailPlan(new Track.Pos(0, 64, 0), Track.Side.EAST);
-        plan.add(RailPlan.Kind.RIGHT, 1);
-        var blocks = SECTION.along(plan.rails());
+        var corner = new RailPlan.Rail(new Track.Pos(0, 64, 0), 7, false, Track.Side.SOUTH);
+        var blocks = SECTION.along(java.util.List.of(corner));
         assertEquals(8 + 2, blocks.size());
     }
 

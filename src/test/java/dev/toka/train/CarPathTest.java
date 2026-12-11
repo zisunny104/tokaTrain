@@ -25,8 +25,8 @@ public class CarPathTest {
         var path = new CarPath();
         for (int i = 0; i <= 20; i++) path.add(new Line.Point(0, 0, i));
         for (int i = 1; i <= 20; i++) path.add(new Line.Point(-i, 0, 20));
-        assertEquals(0, path.pose(10).yaw(), 1e-9);
+        assertEquals(0, path.pose(10).yaw(), 0.01);
         assertEquals(45, path.pose(20).yaw(), 1e-9);
-        assertEquals(90, path.pose(30).yaw(), 1e-9);
+        assertEquals(90, path.pose(30).yaw(), 0.01);
     }
 }

@@ -88,9 +88,11 @@ final class RailBuilder implements Listener {
                 if (!session.plan().back()) plugin.tell(player, "build.empty");
                 else show(player, session);
             }
-            case "ramp" -> {
-                int height = Integer.parseInt(args[2]);
-                int distance = args.length > 3 ? Integer.parseInt(args[3]) : 0;
+            case "ramp", "up", "down" -> {
+                // Up and down are ramps too, so that no climb is laid without its gentle ends.
+                int height = args.length > 2 ? Integer.parseInt(args[2]) : 1;
+                if (action.equals("down")) height = -Math.abs(height);
+                int distance = args.length > 3 && action.equals("ramp") ? Integer.parseInt(args[3]) : 0;
                 int high = Math.abs(height);
                 if (high < 1 || high > RailPlan.MAX) {
                     plugin.tell(player, "cmd.usage");
@@ -105,23 +107,67 @@ final class RailBuilder implements Listener {
                     plugin.tell(player, "build.tooLong", RailPlan.MAX);
                     return;
                 }
+                if (rough(player, session)) return;
                 show(player, session);
                 plugin.tell(player, "build.ramp", high, Math.max(distance, RailPlan.rampLength(high, middle)), middle);
                 if (middle < RailPlan.USUAL) plugin.tell(player, "build.steep");
             }
-            case "straight", "left", "right", "up", "down", "station" -> {
+            case "left", "right" -> {
+                var kind = RailPlan.Kind.valueOf(action.toUpperCase(Locale.ROOT));
+                int size = args.length > 2 ? Integer.parseInt(args[2]) : RailPlan.CURVE;
+                if (size < RailPlan.MIN_CURVE || size > RailPlan.MAX_CURVE) {
+                    plugin.tell(player, "build.curveSize", RailPlan.MIN_CURVE, RailPlan.MAX_CURVE);
+                    return;
+                }
+                if (!session.plan().add(kind, size)) {
+                    plugin.tell(player, "build.tooLong", RailPlan.MAX);
+                    return;
+                }
+                if (rough(player, session)) return;
+                show(player, session);
+                plugin.tell(player, "build.curve", size);
+            }
+            case "shift" -> {
+                var kind = switch (args[2].toLowerCase(Locale.ROOT)) {
+                    case "left" -> RailPlan.Kind.SHIFT_LEFT;
+                    case "right" -> RailPlan.Kind.SHIFT_RIGHT;
+                    default -> null;
+                };
+                int blocks = args.length > 3 ? Integer.parseInt(args[3]) : 1;
+                if (kind == null || blocks < 1 || blocks > RailPlan.MAX_SHIFT) {
+                    plugin.tell(player, "cmd.usage");
+                    return;
+                }
+                if (!session.plan().add(kind, blocks)) {
+                    plugin.tell(player, "build.tooLong", RailPlan.MAX);
+                    return;
+                }
+                if (!rough(player, session)) show(player, session);
+            }
+            case "straight", "station" -> {
                 var kind = RailPlan.Kind.valueOf(action.toUpperCase(Locale.ROOT));
                 int count = args.length > 2 ? Integer.parseInt(args[2]) : 1;
                 if (!session.plan().add(kind, count)) {
                     plugin.tell(player, "build.tooLong", RailPlan.MAX);
                     return;
                 }
+                if (rough(player, session)) return;
                 show(player, session);
                 if (kind == RailPlan.Kind.STATION && count < CarLayout.LENGTH)
                     plugin.tell(player, "build.shortStation", CarLayout.LENGTH);
             }
             default -> plugin.tell(player, "cmd.usage");
         }
+    }
+
+    /** Takes back what was just added, and says so, when coupled cars would miss each other badly on it. */
+    private boolean rough(Player player, Session session) {
+        var strain = session.plan().strain();
+        if (!strain.tooMuch()) return false;
+        session.plan().back();
+        plugin.tell(player, "build.rough", String.format(Locale.ROOT, "%.1f", strain.sideways()),
+                String.format(Locale.ROOT, "%.1f", strain.height()));
+        return true;
     }
 
     /** What is never part of a bed: nothing, liquids and what grows or lies loose on top. */

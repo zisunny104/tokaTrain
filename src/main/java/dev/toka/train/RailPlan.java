@@ -7,12 +7,31 @@ import java.util.List;
 final class RailPlan {
     static final int MAX = 256;
 
-    enum Kind { STRAIGHT, LEFT, RIGHT, UP, DOWN, STATION }
+    enum Kind { STRAIGHT, LEFT, RIGHT, UP, DOWN, STATION, SHIFT_LEFT, SHIFT_RIGHT }
+
+    /** The sizes of a bend: the rails it takes along each of its two legs. Coupled cars run into each other below the least. */
+    static final int CURVE = 32, MIN_CURVE = 25, MAX_CURVE = 96;
+    /** A bend is a superellipse: past 2, a circle, it eases in from straight; much past this its middle gets too sharp. */
+    private static final double EASE = 2.3;
+    /** The most a shift moves the line sideways, and the rails it runs on for each block of that. */
+    static final int MAX_SHIFT = 16, SHIFT_RUN = 4;
 
     record Step(Kind kind, int count) {}
 
     /** @param shape the vanilla rail orientation; @param heading the way the line runs on from this rail */
     record Rail(Track.Pos pos, int shape, boolean powered, Track.Side heading) {}
+
+    /** The most the couplers of two cars may miss each other by, sideways and up and down, and be pulled apart. */
+    static final double MAX_SIDEWAYS = 1.0, MAX_HEIGHT = 0.9, MAX_APART = 0.25;
+    /** Straight rails taken to run on before and after a plan when it is tried with cars. */
+    private static final int LEAD = 20;
+
+    /** The worst the couplers of two cars come to on a plan. */
+    record Strain(double sideways, double height, double apart) {
+        boolean tooMuch() {
+            return sideways > MAX_SIDEWAYS || height > MAX_HEIGHT || apart > MAX_APART;
+        }
+    }
 
     private final Track.Pos start;
     private final Track.Side heading;
@@ -25,12 +44,17 @@ final class RailPlan {
         this.heading = heading;
     }
 
-    /** False when the line would get longer than {@link #MAX} rails; nothing is added then. A turn is one rail. */
+    /**
+     * False when the count is out of range or the line would get longer than {@link #MAX} rails; nothing is added then.
+     * The count of a turn is its size, that of a shift how far the line moves sideways.
+     */
     boolean add(Kind kind, int count) {
-        if (kind == Kind.LEFT || kind == Kind.RIGHT) count = 1;
-        if (count < 1 || count > MAX - length()) return false;
+        boolean turn = kind == Kind.LEFT || kind == Kind.RIGHT, shift = kind == Kind.SHIFT_LEFT || kind == Kind.SHIFT_RIGHT;
+        if (count < (turn ? MIN_CURVE : 1) || count > (turn ? MAX_CURVE : shift ? MAX_SHIFT : MAX)) return false;
+        var step = new Step(kind, count);
+        if (cost(step) > MAX - length()) return false;
         marks.add(steps.size());
-        steps.add(new Step(kind, count));
+        steps.add(step);
         return true;
     }
 
@@ -78,7 +102,44 @@ final class RailPlan {
     }
 
     private int length() {
-        return steps.stream().mapToInt(Step::count).sum();
+        return steps.stream().mapToInt(RailPlan::cost).sum();
+    }
+
+    private static int cost(Step step) {
+        List<Boolean> aside = aside(step);
+        return aside == null ? step.count() : aside.size();
+    }
+
+    /** For a turn or a shift, whether each of its rails is left sideways rather than the way it came; else null. */
+    private static List<Boolean> aside(Step step) {
+        return switch (step.kind()) {
+            case LEFT, RIGHT -> bend(step.count());
+            case SHIFT_LEFT, SHIFT_RIGHT -> {
+                List<Boolean> rails = new ArrayList<>();
+                for (int i = 0; i < step.count(); i++) {
+                    rails.add(true);
+                    for (int run = 0; run < SHIFT_RUN; run++) rails.add(false);
+                }
+                yield rails;
+            }
+            default -> null;
+        };
+    }
+
+    /** The rails of a quarter turn: the superellipse stepped onto blocks that touch by their sides. */
+    private static List<Boolean> bend(int size) {
+        List<Boolean> rails = new ArrayList<>();
+        int forward = 0, side = 0, samples = size * 64;
+        for (int i = 1; i <= samples; i++) {
+            double t = Math.PI / 2 * i / samples;
+            long ahead = Math.round(size * Math.pow(Math.sin(t), 2 / EASE));
+            long across = Math.round(size * (1 - Math.pow(Math.max(0, Math.cos(t)), 2 / EASE)));
+            for (; forward < ahead; forward++) rails.add(false);
+            for (; side < across; side++) rails.add(true);
+        }
+        // The last rail is left the new way.
+        rails.add(true);
+        return rails;
     }
 
     /** Takes the last step away; false when there is none. */
@@ -94,15 +155,23 @@ final class RailPlan {
         int x = start.x(), y = start.y(), z = start.z();
         Track.Side way = heading;
         for (Step step : steps) {
+            List<Boolean> aside = aside(step);
+            if (aside != null) {
+                Track.Side forward = way, right = CarLayout.right(way);
+                Track.Side to = step.kind() == Kind.RIGHT || step.kind() == Kind.SHIFT_RIGHT ? right : right.opposite();
+                for (boolean turned : aside) {
+                    Track.Side out = turned ? to : forward;
+                    int shape = way == out ? (out.dz != 0 ? 0 : 1) : curve(way.opposite(), out);
+                    rails.add(new Rail(new Track.Pos(x, y, z), shape, false, out));
+                    x += out.dx;
+                    z += out.dz;
+                    way = out;
+                }
+                continue;
+            }
             for (int i = 0; i < step.count(); i++) {
                 int at = y, shape;
                 switch (step.kind()) {
-                    case LEFT, RIGHT -> {
-                        Track.Side right = CarLayout.right(way);
-                        Track.Side out = step.kind() == Kind.RIGHT ? right : right.opposite();
-                        shape = curve(way.opposite(), out);
-                        way = out;
-                    }
                     case UP -> {
                         shape = ascending(way);
                         y++;
@@ -119,6 +188,34 @@ final class RailPlan {
             }
         }
         return rails;
+    }
+
+    /** Runs two coupled cars along the plan as it stands, with straight level rails at both ends of it. */
+    Strain strain() {
+        List<Rail> rails = rails();
+        if (rails.isEmpty()) return new Strain(0, 0, 0);
+        var path = new CarPath();
+        for (int i = LEAD; i > 0; i--)
+            path.add(new Line.Point(start.x() - heading.dx * i + .5, start.y(), start.z() - heading.dz * i + .5));
+        for (Rail rail : rails)
+            path.add(new Line.Point(rail.pos().x() + .5, rail.pos().y() + (Track.slope(rail.shape()) ? .5 : 0), rail.pos().z() + .5));
+        Rail last = rails.get(rails.size() - 1);
+        Track.Side on = last.heading();
+        // A rising rail ends a block up; a falling one lies at the height it leads on at.
+        int level = last.pos().y() + (last.shape() == ascending(on) ? 1 : 0);
+        for (int i = 1; i <= LEAD; i++)
+            path.add(new Line.Point(last.pos().x() + on.dx * i + .5, level, last.pos().z() + on.dz * i + .5));
+        double sideways = 0, height = 0, apart = 0, end = path.distance(path.size() - 1) - CarPath.COUPLER;
+        for (double at = 3 * CarPath.COUPLER; at < end; at += 0.25) {
+            var front = path.atLength(at);
+            var rear = path.atLength(path.follow(at));
+            double[] a = front.point(-CarPath.COUPLER, 0, 0), b = rear.point(CarPath.COUPLER, 0, 0);
+            double dx = front.dx() + rear.dx(), dz = front.dz() + rear.dz(), n = Math.max(1e-9, Math.hypot(dx, dz));
+            sideways = Math.max(sideways, Math.abs((a[0] - b[0]) * dz - (a[2] - b[2]) * dx) / n);
+            height = Math.max(height, Math.abs(a[1] - b[1]));
+            apart = Math.max(apart, CarPath.gap(front, rear));
+        }
+        return new Strain(sideways, height, apart);
     }
 
     private static int ascending(Track.Side up) {

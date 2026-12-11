@@ -13,7 +13,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 PACK = Path(__file__).resolve().parent.parent / 'src/main/resources/assets/resource_pack'
-VERSION = [0, 16, 0]
+VERSION = [0, 17, 0]
 
 COLOURS = {
     'body': (214, 218, 222), 'stripe': (36, 84, 160), 'roof': (66, 70, 78), 'door': (224, 122, 40),
@@ -168,6 +168,17 @@ def car(open_right=False, open_left=False, head=False):
     indicators(open_right, open_left)
 
 
+def joint():
+    """
+    The folds over the place two cars meet, a block long and a sixteenth inside the folds of the cars, so that it only
+    shows where a bend or a slope pulls those apart.
+    """
+    cubes.clear()
+    box('floor', -8, 8, -3.5, -0.5, -8, 8)
+    both('bellows', 9.2, 10.8, -3.5, 32.8, -8, 8)
+    box('bellows', -10.8, 10.8, 33.2, 34.8, -8, 8)
+
+
 def arm(x0, x1, y0, z0, y1, z1, thick=1.6):
     """A straight bar from one height and place along the car to another, turned about its middle."""
     y, z, length = (y0 + y1) / 2, (z0 + z1) / 2, math.hypot(y1 - y0, z1 - z0)
@@ -238,7 +249,7 @@ GEOMETRIES = {'closed': lambda: car(), 'left': lambda: car(open_left=True), 'rig
               'head': lambda: car(head=True), 'head_left': lambda: car(open_left=True, head=True),
               'head_right': lambda: car(open_right=True, head=True), 'head_both': lambda: car(True, True, head=True),
               'pantograph': pantograph, 'cover_open': lambda: cover(shut=False),
-              'tail_open': lambda: cover('tail', shut=False)}
+              'tail_open': lambda: cover('tail', shut=False), 'joint': joint}
 
 
 def uv(colour):
@@ -266,7 +277,12 @@ def pack():
         'identifier': 'toka:car', 'materials': {'default': 'entity_emissive_alpha', 'glass': 'entity_alphablend'},
         'textures': {'default': 'textures/entity/toka_car'},
         'geometry': {name: 'geometry.toka_car_' + name for name in GEOMETRIES},
-        'render_controllers': ['controller.render.toka_car']}}})
+        'render_controllers': ['controller.render.toka_car'],
+        'animations': {'tip': 'animation.toka_car.tip'}, 'scripts': {'animate': ['tip']}}}})
+    # the car tips with the slope: the server sends 90 plus the degrees as the mark variant
+    turn = {'rotation': ['query.mark_variant > 0 ? query.mark_variant - 90 : 0', 0, 0]}
+    write('animations/toka_car.animation.json', {'format_version': '1.8.0', 'animations': {
+        'animation.toka_car.tip': {'loop': True, 'bones': {'car': turn, 'glass': turn}}}})
     write('render_controllers/toka_car.render_controllers.json', {'format_version': '1.8.0', 'render_controllers': {
         'controller.render.toka_car': {
             'arrays': {'geometries': {'Array.shape': ['Geometry.' + name for name in GEOMETRIES]}},

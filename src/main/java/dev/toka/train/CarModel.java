@@ -23,6 +23,8 @@ public class CarModel extends Entity implements CustomEntity {
     static final int PANTOGRAPH = 10;
     /** The two set ends with their end door open. */
     static final int FRONT_OPEN = 11, BACK_OPEN = 12;
+    /** The folds over the place two cars meet. */
+    static final int JOINT = 13;
     private static EntityDefinition definition;
 
     public CarModel(FullChunk chunk, CompoundTag nbt) {
@@ -52,6 +54,12 @@ public class CarModel extends Entity implements CustomEntity {
 
     void shape(int variant) {
         setDataProperty(new IntEntityData(DATA_VARIANT, variant));
+    }
+
+    /** Raises the end the model calls its front, or lowers it below 0, by whole degrees. */
+    void tip(double degrees) {
+        // 0 is what an entity that was never told has, so level is sent as 90.
+        setDataProperty(new IntEntityData(DATA_MARK_VARIANT, 90 + (int) Math.round(degrees)));
     }
 
     @Override
