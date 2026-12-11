@@ -13,6 +13,9 @@ import cn.nukkit.nbt.tag.CompoundTag;
  * each other or be pushed. It is never written to the world, so a stopped server leaves no carts behind.
  */
 public class TrainCart extends EntityMinecartEmpty {
+    /** How far above the rail block the core keeps an ordinary cart; a train cart rides at the same height. */
+    static final double ON_RAIL = 0.5;
+
     /** Who has paid on this train; the cars of one train share it. */
     java.util.Set<java.util.UUID> paid = new java.util.HashSet<>();
 
@@ -24,7 +27,7 @@ public class TrainCart extends EntityMinecartEmpty {
     }
 
     void place(double nx, double ny, double nz, double heading) {
-        setPosition(new Vector3(nx, ny, nz));
+        setPosition(new Vector3(nx, ny + ON_RAIL, nz));
         setRotation(heading, 0);
         updatePassengers();
         updateMovement();

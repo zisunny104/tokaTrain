@@ -173,7 +173,7 @@ final class Train {
 
     boolean near(Line.Point point, double distance) {
         for (TrainCart cart : carts) {
-            double dx = cart.x - point.x(), dy = cart.y - point.y(), dz = cart.z - point.z();
+            double dx = cart.x - point.x(), dy = cart.y - TrainCart.ON_RAIL - point.y(), dz = cart.z - point.z();
             if (dx * dx + dy * dy + dz * dz < distance * distance) return true;
         }
         return false;
