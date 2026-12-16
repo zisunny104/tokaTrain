@@ -28,6 +28,7 @@ public final class Main extends PluginBase {
     public void onEnable() {
         saveDefaultConfig();
         messages = new Messages(getClass().getClassLoader(), getDataFolder().toPath(), getConfig().getString("language", "zh-TW"), getLogger()::warning);
+        registerCommand("train", "tokatrain.use", messages.text("registration.train.description"), messages.text("registration.train.usage"), "cart");
         routes = new Routes(new File(getDataFolder(), "routes.yml"));
         trains = new Trains(this);
         signs = new Signs(this);
@@ -343,5 +344,16 @@ public final class Main extends PluginBase {
         int cars = args.length > 3 ? Math.max(1, Math.min(trains.maxCars(), Integer.parseInt(args[3]))) : route.cars();
         routes.put(args[1], route.timetable(seconds, cars));
         tell(sender, seconds == 0 ? "schedule.off" : "schedule.on", args[1], seconds, cars);
+    }
+
+    /** Commands are registered here, not in plugin.yml, so that their texts come from the language files. */
+    private void registerCommand(String name, String permission, String description, String usage, String... aliases) {
+        if (getCommand(name) != null) return;
+        var command = new cn.nukkit.command.PluginCommand<>(name, this);
+        command.setDescription(description);
+        command.setUsage(usage);
+        if (permission != null) command.setPermission(permission);
+        if (aliases.length > 0) command.setAliases(aliases);
+        getServer().getCommandMap().register(getDescription().getName(), command);
     }
 }

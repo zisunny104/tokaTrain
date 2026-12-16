@@ -234,3 +234,7 @@ slot:
   desk: "§d駕駛台"
   park: "§6停靠"
   turn: "§d換端"
+registration:
+  train:
+    description: "礦車列車"
+    usage: "/train help"

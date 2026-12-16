@@ -234,3 +234,7 @@ slot:
   desk: "§dDriver desk"
   park: "§6Park"
   turn: "§dChange ends"
+registration:
+  train:
+    description: "Minecart trains"
+    usage: "/train help"
