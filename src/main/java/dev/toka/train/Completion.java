@@ -34,7 +34,7 @@ final class Completion {
         var schedule = word("action", "TokaTrainSchedule", "schedule");
         forms.add(new CommandParameter[]{schedule, route, CommandParameter.newType("seconds", CommandParamType.INT), cars});
         forms.add(new CommandParameter[]{schedule, route, word("off", "TokaTrainOff", "off"), cars});
-        forms.add(new CommandParameter[]{word("action", "TokaTrainDelete", "delete", "remove"), route});
+        forms.add(new CommandParameter[]{word("action", "TokaTrainDelete", "delete"), route});
         var record = word("action", "TokaTrainRecord", "record");
         forms.add(new CommandParameter[]{record, word("step", "TokaTrainRecordStart", "start"),
                 CommandParameter.newType("name", CommandParamType.STRING), optional("free", "TokaTrainFree", "free")});
@@ -45,7 +45,7 @@ final class Completion {
         forms.add(new CommandParameter[]{car, word("what", "TokaTrainCarPlace", "show", "place"), cars});
         forms.add(new CommandParameter[]{car, word("what", "TokaTrainCarDoors", "open"),
                 word("side", "TokaTrainCarSide", "left", "right", "both", "front", "rear")});
-        forms.add(new CommandParameter[]{car, word("what", "TokaTrainCarDo", "start", "stop", "turn", "back", "close", "remove", "delete")});
+        forms.add(new CommandParameter[]{car, word("what", "TokaTrainCarDo", "start", "stop", "turn", "back", "close", "delete")});
         var build = word("action", "TokaTrainBuild", "build");
         forms.add(new CommandParameter[]{build, word("step", "TokaTrainBuildStep", "straight", "up", "down", "station"),
                 CommandParameter.newType("blocks", true, CommandParamType.INT)});

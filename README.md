@@ -162,3 +162,6 @@ Java 版本見 `pom.xml`。建置：`build.ps1`。
 以 [GNU General Public License v3.0](LICENSE) 授權。
 
 Copyright © zisunny104 與貢獻者。
+
+
+指令補齊只列標準寫法，既有的同義簡寫仍可手動輸入；大量名稱可繼續輸入以縮小清單，實際顯示行數由客戶端決定。
