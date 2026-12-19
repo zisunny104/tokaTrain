@@ -698,7 +698,9 @@ final class StandingCar implements Listener {
         var window = new FormWindowSimple(plugin.text("desk.title"),
                 plugin.text(drive == null ? "desk.content" : held() ? "desk.running" : "desk.stopped") + "\n\n" + plugin.text("desk.keys"));
         for (String button : buttons) window.addButton(new ElementButton(plugin.text("desk." + button)));
-        desks.put(player.showFormWindow(window), new Desk(player.getName(), buttons));
+        int id = player.showFormWindow(window);
+        if (id < 0) return;
+        desks.put(id, new Desk(player.getName(), buttons));
     }
 
     private String[] buttons() {
