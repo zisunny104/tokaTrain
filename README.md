@@ -23,7 +23,7 @@
 1. 站在車站（連續的充能鐵軌）任一格，面向車頭或車尾方向，車廂會置中停放；車站比列車短（每節 13 格）也能放，超出的部分在站外。不在充能鐵軌上，或 `powered-rails` 為 false 時，從腳下往前放。
 2. 鐵軌要直且平，上方淨空。地板會暫時取代中間的鐵軌，收車時放回；兩側原本就有的方塊保留。車廂停著時，礦車列車無法通過。
 3. `/train car place [節數]` 放置；`/train car open left|right|both|front|rear`、`/train car close` 開關門（左右以車頭方向為準；`front`、`rear` 是整組頭尾的端門，`close` 全部關上）。
-4. `/train car remove`（或 `delete`）收掉。位置記在 `car.yml`，重啟後仍可收掉。
+4. `/train car delete`收掉。位置記在 `car.yml`，重啟後仍可收掉。
 
 車廂方塊不能破壞或開關。
 
