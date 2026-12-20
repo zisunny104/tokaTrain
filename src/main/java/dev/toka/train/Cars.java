@@ -28,6 +28,8 @@ final class Cars {
         }
     }
 
+    int count() { return sets.size(); }
+
     private int most() {
         return Math.max(1, Math.min(32, plugin.getConfig().getInt("max-car-sets", 8)));
     }

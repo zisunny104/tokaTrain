@@ -26,7 +26,7 @@ final class Completion {
         shown = List.copyOf(routes);
         var forms = new ArrayList<CommandParameter[]>();
         forms.add(new CommandParameter[]{word("action", "TokaTrainHelpPage", "help"), CommandParameter.newType("page", true, CommandParamType.INT)});
-        forms.add(new CommandParameter[]{word("action", "TokaTrainBasic", "help", "list", "bind", "clear", "reload", "status")});
+        forms.add(new CommandParameter[]{word("action", "TokaTrainBasic", "help", "admin", "list", "bind", "clear", "reload", "status")});
         var route = named("route", "TokaTrainRoute", routes);
         var cars = CommandParameter.newType("cars", true, CommandParamType.INT);
         forms.add(new CommandParameter[]{word("action", "TokaTrainRun", "run"), route, cars});

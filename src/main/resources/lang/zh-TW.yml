@@ -245,3 +245,36 @@ entry:
   help: '/train help 查看指令說明'
   playerOnly: '只能在遊戲內使用。'
   page: '第 ${0}/${1} 頁 · /train help <頁碼>'
+  admin: '/train admin 開啟列車管理視窗'
+
+management:
+  title: 列車管理
+  overview: 總覽
+  routes: 路線管理
+  fare: 票價設定
+  back: 返回
+  close: 關閉
+  previous: 上一頁
+  next: 下一頁
+  overviewBody: "版本 ${0}\n路線 ${1} 條\n行駛中的礦車列車 ${2} 列\n車廂組 ${3} 組"
+  run: 立即發車
+  schedule: 排程設定
+  rename: 重新命名
+  delete: 刪除路線
+  deleteAsk: '刪除路線 ${0}？'
+  confirm: 確認
+  cancel: 取消
+  interval: 發車間隔（秒）
+  cars: 車廂節數
+  name: 路線名稱
+  price: 礦車列車票價
+  currency: 貨幣代碼
+  fareRule: '每位玩家每列收費一次，票價 0 表示免費。'
+  economyMissing: 貨幣服務未啟用，目前不收費。
+  economyUnavailable: 貨幣服務無法使用。
+  currencies: '可用貨幣 ${0}'
+  fareConfirm: '儲存票價 ${0} ${1}？'
+  saved: 已儲存票價設定。
+  changed: 設定已變更，請重新開啟視窗。
+  invalid: 輸入無效，請確認數值、貨幣代碼或名稱。
+  failed: 操作未完成，請查看後台記錄。

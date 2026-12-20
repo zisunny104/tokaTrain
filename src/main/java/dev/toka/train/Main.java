@@ -13,6 +13,8 @@ public final class Main extends PluginBase {
     private Messages messages;
     private Routes routes;
     private Trains trains;
+    private TrainWindows windows;
+    int carSets() { return cars == null ? 0 : cars.count(); }
     private Signs signs;
     private Recorder recorder;
     private Cars cars;
@@ -28,7 +30,7 @@ public final class Main extends PluginBase {
     public void onEnable() {
         saveDefaultConfig();
         messages = new Messages(getClass().getClassLoader(), getDataFolder().toPath(), getConfig().getString("language", "zh-TW"), getLogger()::warning);
-        registerCommand("train", "tokatrain.use", messages.text("registration.train.description"), messages.text("registration.train.usage"), "cart");
+        registerCommand("train", "tokatrain.use;tokatrain.admin", messages.text("registration.train.description"), messages.text("registration.train.usage"), "cart");
         routes = new Routes(new File(getDataFolder(), "routes.yml"));
         trains = new Trains(this);
         signs = new Signs(this);
@@ -37,6 +39,8 @@ public final class Main extends PluginBase {
         getServer().getPluginManager().registerEvents(hotbar, this);
         getServer().getScheduler().scheduleRepeatingTask(this, hotbar::tick, 20);
         cars = new Cars(this);
+        windows = new TrainWindows(this);
+        getServer().getPluginManager().registerEvents(windows, this);
         builder = new RailBuilder(this);
         getServer().getPluginManager().registerEvents(builder, this);
         getServer().getPluginManager().registerEvents(signs, this);
@@ -64,6 +68,7 @@ public final class Main extends PluginBase {
 
     @Override
     public void onDisable() {
+        if (windows != null) windows.close();
         if (signs != null) signs.unregister();
         if (trains != null) trains.clear();
         if (hotbar != null) hotbar.restoreAll();
@@ -120,6 +125,7 @@ public final class Main extends PluginBase {
         if (args.length == 0) {
             tell(sender,"entry.description");
             tell(sender,"entry.help");
+            if(sender instanceof Player && sender.hasPermission("tokatrain.admin"))tell(sender,"entry.admin");
             return true;
         }
         String action = args.length == 0 ? "help" : args[0].toLowerCase(Locale.ROOT);
@@ -148,6 +154,10 @@ public final class Main extends PluginBase {
         }
         try {
             switch (action) {
+                case "admin" -> {
+                    if(args.length!=1){tell(sender,"entry.help");return true;}
+                    if(sender instanceof Player player)windows.open(player);else tell(sender,"cmd.playerOnly");
+                }
                 case "run" -> tell(sender, "result." + trains.run(args[1], args.length > 2 ? Integer.parseInt(args[2]) : 1).name());
                 case "record" -> record(sender, args);
                 case "schedule" -> schedule(sender, args);

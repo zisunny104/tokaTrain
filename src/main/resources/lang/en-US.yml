@@ -245,3 +245,36 @@ entry:
   help: '/train help View commands'
   playerOnly: 'This command is only available in game.'
   page: 'Page ${0}/${1} · /train help <page>'
+  admin: '/train admin Open train administration'
+
+management:
+  title: Train administration
+  overview: Overview
+  routes: Route management
+  fare: Fare settings
+  back: Back
+  close: Close
+  previous: Previous
+  next: Next
+  overviewBody: "Version ${0}\nRoutes ${1}\nRunning minecart trains ${2}\nCar sets ${3}"
+  run: Depart now
+  schedule: Schedule settings
+  rename: Rename
+  delete: Delete route
+  deleteAsk: 'Delete route ${0}?'
+  confirm: Confirm
+  cancel: Cancel
+  interval: Departure interval in seconds
+  cars: Number of cars
+  name: Route name
+  price: Minecart train fare
+  currency: Currency code
+  fareRule: 'Charged once per player per train. A fare of 0 is free.'
+  economyMissing: Economy service is disabled. Rides are currently free.
+  economyUnavailable: Economy service is unavailable.
+  currencies: 'Available currencies ${0}'
+  fareConfirm: 'Save fare ${0} ${1}?'
+  saved: Fare settings saved.
+  changed: Settings changed. Open the window again.
+  invalid: Invalid value, currency code or name.
+  failed: Operation failed. Check the server log.
