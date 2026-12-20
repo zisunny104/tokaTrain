@@ -31,6 +31,8 @@ final class Routes {
 
     /** The file's modification time as this object last read or wrote it; a hand edit makes it differ. */
     private long stamp;
+    private String source;
+    static final class Changed extends IllegalStateException { Changed(){super("Routes changed on disk");} }
 
     boolean changedOnDisk() {
         return file.exists() && file.lastModified() != stamp;
@@ -51,9 +53,12 @@ final class Routes {
     }
 
     void load() {
-        routes.clear();
-        touched();
-        if (!file.exists()) return;
+        String loaded=readDisk();
+        Map<String,Route> next=new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        if(loaded==null||loaded.isBlank()){routes.clear();source=loaded;touched();return;}
+        var options=new org.yaml.snakeyaml.LoaderOptions();options.setAllowDuplicateKeys(false);
+        Object document=new org.yaml.snakeyaml.Yaml(new org.yaml.snakeyaml.constructor.SafeConstructor(options)).load(loaded);
+        if(!(document instanceof Map<?,?>))throw new IllegalStateException("Invalid routes document");
         Config config = new Config(file, Config.YAML);
         for (String name : config.getKeys(false)) {
             if (!validName(name)) continue;
@@ -69,8 +74,15 @@ final class Routes {
                 if (part.length == 2) stops.put(Integer.parseInt(part[0]), Integer.parseInt(part[1]));
             }
             if (points.size() > 1)
-                routes.put(name, new Route(section.getString("world"), section.getBoolean("rails", true), points, stops, section.getInt("every", 0), section.getInt("cars", 1)));
+                next.put(name, new Route(section.getString("world"), section.getBoolean("rails", true), points, stops, section.getInt("every", 0), section.getInt("cars", 1)));
         }
+        if(!java.util.Objects.equals(loaded,readDisk()))throw new Changed();
+        routes.clear();routes.putAll(next);source=loaded;touched();
+    }
+
+    private String readDisk(){
+        try{return file.exists()?java.nio.file.Files.readString(file.toPath(),java.nio.charset.StandardCharsets.UTF_8):null;}
+        catch(java.io.IOException failure){throw new IllegalStateException("Cannot read routes",failure);}
     }
 
     List<String> names() {
@@ -88,18 +100,25 @@ final class Routes {
     }
 
     void put(String name, Route route) {
-        routes.put(key(name), route);
-        save();
+        if(!validName(name))throw new IllegalArgumentException("Invalid route name");
+        mutate(()->routes.put(key(name),java.util.Objects.requireNonNull(route)));
     }
 
     boolean remove(String name) {
-        if (routes.remove(key(name)) == null) return false;
-        save();
-        return true;
+        if(get(name)==null)return false;
+        mutate(()->routes.remove(key(name)));return true;
     }
 
+    boolean rename(String from,String to){
+        Route route=get(from);if(route==null)return false;
+        if(!validName(to)||get(to)!=null)throw new IllegalArgumentException("Invalid route name");
+        mutate(()->{routes.remove(key(from));routes.put(to,route);});return true;
+    }
+    private void mutate(Runnable change){
+        Map<String,Route> previous=new TreeMap<>(routes);
+        try{change.run();save();}catch(RuntimeException failure){routes.clear();routes.putAll(previous);throw failure;}
+    }
     private void save() {
-        Config config = new Config(file, Config.YAML);
         var all = new LinkedHashMap<String, Object>();
         routes.forEach((name, route) -> {
             var one = new LinkedHashMap<String, Object>();
@@ -111,8 +130,19 @@ final class Routes {
             one.put("points", route.points().stream().map(p -> p.x() + "," + p.y() + "," + p.z()).toList());
             all.put(name, one);
         });
-        config.setAll(all);
-        config.save();
-        touched();
+        if(!java.util.Objects.equals(source,readDisk()))throw new Changed();
+        var options=new org.yaml.snakeyaml.DumperOptions();options.setDefaultFlowStyle(org.yaml.snakeyaml.DumperOptions.FlowStyle.BLOCK);
+        String next=new org.yaml.snakeyaml.Yaml(options).dump(all);
+        java.nio.file.Path temporary=null;
+        try{
+            var target=file.toPath().toAbsolutePath();java.nio.file.Files.createDirectories(target.getParent());
+            temporary=java.nio.file.Files.createTempFile(target.getParent(),"routes-",".tmp");
+            java.nio.file.Files.writeString(temporary,next,java.nio.charset.StandardCharsets.UTF_8);
+            if(!java.util.Objects.equals(source,readDisk()))throw new Changed();
+            try{java.nio.file.Files.move(temporary,target,java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING);}
+            catch(java.nio.file.AtomicMoveNotSupportedException ignored){java.nio.file.Files.move(temporary,target,java.nio.file.StandardCopyOption.REPLACE_EXISTING);}
+            source=next;touched();
+        }catch(java.io.IOException failure){throw new IllegalStateException("Cannot save routes",failure);}
+        finally{if(temporary!=null)try{java.nio.file.Files.deleteIfExists(temporary);}catch(java.io.IOException ignored){}}
     }
 }

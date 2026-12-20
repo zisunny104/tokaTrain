@@ -187,6 +187,10 @@ public final class Main extends PluginBase {
             }
         } catch (ArrayIndexOutOfBoundsException | NumberFormatException wrong) {
             tell(sender, "cmd.usage");
+        } catch (Routes.Changed changed) {
+            tell(sender,"management.changed");
+        } catch (IllegalStateException failure) {
+            tell(sender,"management.failed");getLogger().warning("train operation: "+failure);
         }
         return true;
     }
@@ -210,8 +214,7 @@ public final class Main extends PluginBase {
         } else if (!Routes.validName(to) || routes.get(to) != null) {
             tell(sender, "route.badRename", to);
         } else {
-            routes.put(to, route);
-            routes.remove(from);
+            routes.rename(from, to);
             tell(sender, "route.renamed", from, to);
         }
     }
