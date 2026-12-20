@@ -124,8 +124,13 @@ public final class Main extends PluginBase {
         }
         String action = args.length == 0 ? "help" : args[0].toLowerCase(Locale.ROOT);
         if (action.equals("help")) {
-            messages.lines("help.user").forEach(sender::sendMessage);
-            if (sender.hasPermission("tokatrain.admin")) messages.lines("help.admin").forEach(sender::sendMessage);
+            if(args.length>2){tell(sender,"entry.help");return true;}
+            var lines=new java.util.ArrayList<>(messages.lines("help.user"));
+            if (sender.hasPermission("tokatrain.admin")) lines.addAll(messages.lines("help.admin"));
+            if(!lines.isEmpty())sender.sendMessage(lines.removeFirst());
+            var page=dev.toka.i18n.Pager.of(lines,6,dev.toka.i18n.Pager.parse(args.length>1?args[1]:null,1));
+            page.lines().forEach(sender::sendMessage);
+            tell(sender,"entry.page",page.page(),page.pages());
             return true;
         }
         if (action.equals("list")) {

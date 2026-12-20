@@ -244,3 +244,4 @@ entry:
   description: 'Minecart trains, sign calls and scheduled routes.'
   help: '/train help View commands'
   playerOnly: 'This command is only available in game.'
+  page: 'Page ${0}/${1} · /train help <page>'
