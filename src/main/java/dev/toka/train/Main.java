@@ -117,6 +117,11 @@ public final class Main extends PluginBase {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (args.length == 0) {
+            tell(sender,"entry.description");
+            tell(sender,"entry.help");
+            return true;
+        }
         String action = args.length == 0 ? "help" : args[0].toLowerCase(Locale.ROOT);
         if (action.equals("help")) {
             messages.lines("help.user").forEach(sender::sendMessage);

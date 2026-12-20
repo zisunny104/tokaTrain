@@ -238,3 +238,9 @@ registration:
   train:
     description: "Minecart trains"
     usage: "/train help"
+
+
+entry:
+  description: 'Minecart trains, sign calls and scheduled routes.'
+  help: '/train help View commands'
+  playerOnly: 'This command is only available in game.'

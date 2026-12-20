@@ -238,3 +238,9 @@ registration:
   train:
     description: "礦車列車"
     usage: "/train help"
+
+
+entry:
+  description: '礦車列車、告示牌呼叫與固定路線排程發車。'
+  help: '/train help 查看指令說明'
+  playerOnly: '只能在遊戲內使用。'
