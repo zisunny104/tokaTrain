@@ -27,9 +27,22 @@ public class TrainWindowsTest {
     }
     private void answer(String response){var window=forms.getLast();window.setResponse(response);windows.onResponse(new PlayerFormRespondedEvent(player,forms.size(),window));}
     @Test public void administratorMenuHasIconsAndRevocationBlocksCallbacks() {
-        windows.open(player);assertEquals(4,((FormWindowSimple)forms.getFirst()).getButtons().size());assertTrue(forms.getFirst().getJSONData().contains("textures/"));
+        windows.open(player);assertEquals(5,((FormWindowSimple)forms.getFirst()).getButtons().size());assertTrue(forms.getFirst().getJSONData().contains("textures/"));
         when(player.hasPermission("tokatrain.admin")).thenReturn(false);answer("0");assertEquals(1,forms.size());
         verify(plugin,never()).routes();verify(plugin,never()).reloadConfig();
+    }
+    @Test public void modelSelectionChecksForReloadAndDispatchesOnlyValidCounts() {
+        when(plugin.models()).thenReturn(TrainModels.DEFAULTS);
+        when(plugin.trains().maxCars()).thenReturn(8);
+        windows.open(player); answer("3"); answer("0");
+        when(plugin.models()).thenReturn(new TrainModels(60, "standard", TrainModels.DEFAULTS.entries()));
+        answer("[\"3\"]");
+        verify(player).sendMessage("management.changed");
+        windows.open(player); answer("3"); answer("0"); answer("[\"9\"]");
+        verify(player).sendMessage("management.invalid");
+        windows.open(player); answer("3"); answer("0"); answer("[\"3\"]");
+        verify(plugin.getServer(), times(1)).dispatchCommand(eq(player), anyString());
+        verify(plugin.getServer()).dispatchCommand(player, "train car show 3 standard");
     }
     @Test public void staleFareConfirmationDoesNotOverwriteExternalEdits() throws Exception {
         Path directory=folder.newFolder().toPath();Path config=directory.resolve("config.yml");

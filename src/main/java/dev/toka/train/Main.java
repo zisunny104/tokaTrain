@@ -14,6 +14,16 @@ public final class Main extends PluginBase {
     private Routes routes;
     private Trains trains;
     private TrainWindows windows;
+    private TrainModels models = TrainModels.DEFAULTS;
+    TrainModels models() { return models; }
+
+    private void loadModels() {
+        try {
+            models = TrainModels.load(getDataFolder().toPath(), getLogger()::warning);
+        } catch (java.io.IOException | RuntimeException e) {
+            throw new IllegalStateException("Cannot load train models: " + e.getMessage(), e);
+        }
+    }
     int carSets() { return cars == null ? 0 : cars.count(); }
     private Signs signs;
     private Recorder recorder;
@@ -23,12 +33,20 @@ public final class Main extends PluginBase {
 
     @Override
     public void onLoad() {
+        saveDefaultConfig();
+        loadModels();
+        try {
+            TrainPacks.extract(getDataFolder().toPath(), getFile());
+            TrainPacks.register(getDataFolder().toPath(), models, getServer().getResourcePackManager(), getLogger()::warning);
+        } catch (java.io.IOException e) { throw new IllegalStateException("Cannot install standard pack", e); }
         CarModel.register();
+        for (var model : models.entries().values())
+            if (!CarModel.register(model.entity())) getLogger().warning("Cannot register " + model.entity());
     }
 
     @Override
     public void onEnable() {
-        saveDefaultConfig();
+        reloadConfig();
         messages = new Messages(getClass().getClassLoader(), getDataFolder().toPath(), getConfig().getString("language", "zh-TW"), getLogger()::warning);
         registerCommand("train", "tokatrain.use;tokatrain.admin", messages.text("registration.train.description"), messages.text("registration.train.usage"), "cart");
         routes = new Routes(new File(getDataFolder(), "routes.yml"));
@@ -176,6 +194,7 @@ public final class Main extends PluginBase {
                 }
                 case "clear" -> tell(sender, "cleared", trains.clear());
                 case "reload" -> {
+                    loadModels();
                     reloadConfig();
                     messages.language(getConfig().getString("language", "zh-TW"));
                     messages.reload();
@@ -260,7 +279,13 @@ public final class Main extends PluginBase {
                     tell(sender, "cmd.usage");
                     return;
                 }
-                result = cars.place(player, length, action.equals("show"));
+                boolean shell = action.equals("show");
+                String model = args.length > 3 ? args[3].toLowerCase(Locale.ROOT) : models.defaultId();
+                if (args.length > (shell ? 4 : 3) || !models.entries().containsKey(model)) {
+                    tell(sender, "cmd.usage");
+                    return;
+                }
+                result = cars.place(player, length, shell, model);
             }
             case "remove", "delete" -> result = cars.remove(car);
             case "close" -> result = car.doors(0, false);

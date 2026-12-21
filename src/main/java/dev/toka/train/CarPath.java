@@ -11,13 +11,24 @@ import java.util.List;
  * wide bend as a curve. Cars are coupled end to end, and tip with the slope under their bogies. Pure.
  */
 final class CarPath {
-    /** Distance of a bogie from the middle of its car. */
-    static final double BOGIE = 4;
     /** Rails to either side a point is smoothed over. */
     private static final int SMOOTH = 8;
     /** From the middle of a car to its coupler and to its end wall, and from its middle line to its side wall. */
     static final double COUPLER = CarLayout.LENGTH / 2.0, WALL = 6, SIDE = 1.5;
-    /** The height of the roof above the floor. */
+    private final double bogie, coupler, wall;
+    private final boolean alignEnds;
+
+    CarPath() { this(CarBody.STANDARD); }
+
+    CarPath(CarBody body) { this(body, true); }
+
+    CarPath(CarBody body, boolean alignEnds) {
+        this.alignEnds = alignEnds;
+        bogie = body.bogieDistance / 2.0;
+        coupler = body.length / 2.0;
+        wall = coupler - 0.5;
+    }
+
     private static final double ROOF = 2.75;
     /** The room kept between the end walls of two cars, and the most their couplers are pulled apart for it. */
     private static final double ROOM = 0.05, STRETCH = 1;
@@ -30,6 +41,12 @@ final class CarPath {
         /** Degrees the front is raised. */
         double pitch() {
             return Math.toDegrees(Math.atan(slope));
+        }
+
+        // Bedrock's positive X rotation lowers the local -Z nose. Trailers face the other way.
+        int modelPitch(boolean facesTravel) {
+            int degrees = (int) Math.round(pitch());
+            return facesTravel ? -degrees : degrees;
         }
 
         /** The unit vector along the car. */
@@ -56,6 +73,10 @@ final class CarPath {
         }
     }
 
+    private static final double MIN_CURVE_SPEED = 0.30;
+    private static final double LATERAL_ACCELERATION = 0.018;
+    private final List<Double> limits = new ArrayList<>();
+    private final List<Line.Point> filtered = new ArrayList<>();
     private final List<Line.Point> points = new ArrayList<>();
 
     /** Length from the first rail to each one, filled as far as asked. */
@@ -68,7 +89,10 @@ final class CarPath {
     }
 
     private void forget(int from) {
-        while (lengths.size() > Math.max(0, from)) lengths.remove(lengths.size() - 1);
+        int keep = Math.max(0, from);
+        while (limits.size() > Math.max(0, keep - 2)) limits.remove(limits.size() - 1);
+        while (lengths.size() > keep) lengths.remove(lengths.size() - 1);
+        while (filtered.size() > keep) filtered.remove(filtered.size() - 1);
     }
 
     private double length(int i) {
@@ -90,7 +114,7 @@ final class CarPath {
     }
 
     /** The place between rails a length leads to; past either end a rail counts as one block. */
-    private double place(double distance) {
+    double place(double distance) {
         int last = points.size() - 1;
         if (distance <= 0) return distance;
         if (distance >= length(last)) return last + distance - length(last);
@@ -115,6 +139,13 @@ final class CarPath {
     }
 
     private Line.Point smooth(int i) {
+        while (filtered.size() <= i) filtered.add(null);
+        Line.Point point = filtered.get(i);
+        if (point == null) filtered.set(i, point = filter(i));
+        return point;
+    }
+
+    private Line.Point filter(int i) {
         int reach = Math.min(SMOOTH, Math.min(i, points.size() - 1 - i));
         if (reach <= 0) return points.get(Math.max(0, Math.min(points.size() - 1, i)));
         double x = 0, y = 0, z = 0, total = 0;
@@ -136,6 +167,34 @@ final class CarPath {
         return value;
     }
 
+    // Compare tangents on both sides of a rail. Include vertical bends at crests and valleys.
+    private double limitSquared(int i) {
+        while (limits.size() <= i) limits.add(null);
+        Double cached = limits.get(i);
+        if (cached != null) return cached;
+        Line.Point a = smooth(i - 2), b = smooth(i), c = smooth(i + 2);
+        double x = b.x() - a.x(), y = b.y() - a.y(), z = b.z() - a.z();
+        double u = c.x() - b.x(), v = c.y() - b.y(), w = c.z() - b.z();
+        double first = Math.sqrt(x*x + y*y + z*z), second = Math.sqrt(u*u + v*v + w*w);
+        double cosine = first * second == 0 ? -1 : (x*u + y*v + z*w) / (first * second);
+        double bend = Math.acos(Math.max(-1, Math.min(1, cosine)));
+        double cap = bend < 1e-6 ? Drive.MAX_SPEED * Drive.MAX_SPEED
+                : Math.max(MIN_CURVE_SPEED * MIN_CURVE_SPEED, LATERAL_ACCELERATION * (first + second) / (2 * bend));
+        limits.set(i, cap);
+        return cap;
+    }
+
+    double safeSpeed(double head, int carsLength, double maximum, double ahead, double brakingRate) {
+        double squared = maximum * maximum;
+        int start = Math.max(2, (int) place(head - carsLength - 3));
+        for (int i = start; i + 2 < size(); i++) {
+            double delta = length(i) - head;
+            if (delta > ahead) break;
+            squared = Math.min(squared, limitSquared(i) + 2 * brakingRate * Math.max(0, delta - 3));
+        }
+        return Math.sqrt(squared);
+    }
+
     /** The point at a place between rails; past either end the line goes on straight. */
     Line.Point at(double t) {
         int i = (int) Math.floor(t);
@@ -147,12 +206,28 @@ final class CarPath {
 
     /** The car whose middle is at a place between rails, its bogies counted in rails. */
     Pose pose(double middle) {
-        return between(at(middle + BOGIE), at(middle - BOGIE));
+        return between(at(middle + bogie), at(middle - bogie));
     }
 
     /** The car whose middle is that length along the line. */
     Pose atLength(double middle) {
-        return between(at(place(middle + BOGIE)), at(place(middle - BOGIE)));
+        Pose base = between(at(place(middle + bogie)), at(place(middle - bogie)));
+        if (!alignEnds) return base;
+        // Keep the bogies' heading. Sample both coupling heights so adjoining cars
+        // share the grade transition, retaining some wheel support over sharp crests.
+        Line.Point nose = at(place(middle + coupler)), tail = at(place(middle - coupler));
+        double front = nose.y(), rear = tail.y();
+        if (base.slope() == 0 && Math.abs(front - base.y()) < 0.001 && Math.abs(rear - base.y()) < 0.001)
+            return base;
+        double rise = (front - rear) / (2 * coupler);
+        double wheelRise = base.slope() / Math.hypot(1, base.slope());
+        double sin = Math.clamp(0.8 * rise + 0.2 * wheelRise, -0.999, 0.999);
+        double y = base.y() + 0.8 * ((front + rear) * 0.5 - base.y());
+        // Adjust only along the heading, leaving the lateral position on curves untouched.
+        double shift = 0.8 * (((nose.x() + tail.x()) * 0.5 - base.x()) * base.dx()
+                + ((nose.z() + tail.z()) * 0.5 - base.z()) * base.dz());
+        return new Pose(base.x() + shift * base.dx(), y, base.z() + shift * base.dz(),
+                base.dx(), base.dz(), sin / Math.sqrt(1 - sin * sin));
     }
 
     /**
@@ -161,11 +236,14 @@ final class CarPath {
      */
     double follow(double middle) {
         Pose front = atLength(middle);
-        double near = middle - COUPLER, far = middle - 2 * COUPLER - 8;
-        double met = solve(far, near, t -> gap(front, atLength(t)) >= 0);
-        if (clearance(front, atLength(met)) >= ROOM) return met;
-        double apart = solve(far, met, t -> gap(front, atLength(t)) >= STRETCH);
-        return solve(apart, met, t -> clearance(front, atLength(t)) >= ROOM);
+        double nominal = middle - 2 * coupler;
+        Pose behind = atLength(nominal);
+        if (Math.abs(separation(front, behind)) < 1e-7 && room(front, behind) >= ROOM) return nominal;
+        double near = middle - coupler, far = middle - 2 * coupler - 8;
+        double met = solve(far, near, t -> separation(front, atLength(t)) >= 0);
+        if (room(front, atLength(met)) >= ROOM) return met;
+        double apart = solve(far, met, t -> separation(front, atLength(t)) >= STRETCH);
+        return solve(apart, met, t -> room(front, atLength(t)) >= ROOM);
     }
 
     /** The greatest length from low to high that passes, where lower ones pass and higher ones do not. */
@@ -187,24 +265,40 @@ final class CarPath {
 
     /** The room between the couplers of a car and the one behind it, negative when they pass each other. */
     static double gap(Pose front, Pose rear) {
-        return beyond(front, rear, rear.point(COUPLER, 0, 0), front.point(-COUPLER, 0, 0));
+        return gap(front, rear, COUPLER);
+    }
+
+    double separation(Pose front, Pose rear) { return gap(front, rear, coupler); }
+
+    private static double gap(Pose front, Pose rear, double span) {
+        return beyond(front, rear, rear.point(span, 0, 0), front.point(-span, 0, 0));
     }
 
     /** The least room between the corners of the facing end walls of two cars. */
     static double clearance(Pose front, Pose rear) {
+        return clearance(front, rear, WALL);
+    }
+
+    double room(Pose front, Pose rear) { return clearance(front, rear, wall); }
+
+    private static double clearance(Pose front, Pose rear, double span) {
         double least = Double.MAX_VALUE;
         for (double right : new double[]{-SIDE, SIDE})
             for (double up : new double[]{0, ROOF})
-                least = Math.min(least, beyond(front, rear, rear.point(WALL, right, up), front.point(-WALL, right, up)));
+                least = Math.min(least, beyond(front, rear, rear.point(span, right, up), front.point(-span, right, up)));
         return least;
     }
 
     /** Where the folds between two coupled cars go: halfway between their couplers, turned halfway between the cars. */
-    static Pose joint(Pose front, Pose rear) {
-        double[] a = front.point(-COUPLER, 0, 0), b = rear.point(COUPLER, 0, 0);
+    static Pose joint(Pose front, Pose rear) { return joint(front, rear, COUPLER); }
+
+    Pose connector(Pose front, Pose rear) { return joint(front, rear, coupler); }
+
+    private static Pose joint(Pose front, Pose rear, double span) {
+        double[] a = front.point(-span, 0, 0), b = rear.point(span, 0, 0);
         double dx = front.dx() + rear.dx(), dz = front.dz() + rear.dz(), n = Math.hypot(dx, dz);
         if (n == 0) n = 1;
-        return new Pose((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, dx / n, dz / n, (front.slope() + rear.slope()) / 2);
+        return new Pose((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, dx / n, dz / n, Math.tan(Math.toRadians((front.pitch() + rear.pitch()) / 2)));
     }
 
     private static Pose between(Line.Point front, Line.Point rear) {

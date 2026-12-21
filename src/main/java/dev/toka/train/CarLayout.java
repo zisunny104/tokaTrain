@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The blocks of one standing car: a body of 11 between a connection of 1 at each end, 3 wide, the floor in the layer of
+ * The blocks of one standing car: a body with a one-block connection at each end, 3 wide, the floor in the layer of
  * the rail, so one walks one block above it, and three more blocks above the floor, the roof included. Pure: positions are
  * counted from the rail the car starts on.
  */
@@ -55,11 +55,6 @@ final class CarLayout {
         return asked == 0 ? !open || door == -1 || door == 1 : asked == door;
     }
 
-    /** Position in the body (1 to 11) of the two doors, each two wide. */
-    private static boolean door(int along) {
-        return along == 3 || along == 4 || along == 8 || along == 9;
-    }
-
     /** Data of an open trapdoor lying against the given side of its block. */
     private static int panel(Track.Side side) {
         return OPEN | switch (side) {
@@ -84,21 +79,25 @@ final class CarLayout {
      * A seat counted in the car it is in: forward of its middle and right of the way, both as the set drives, which is
      * against the heading. {@code driver} marks the chair of the driver.
      */
-    record Spot(int car, double forward, double right, boolean driver) {
+    record Spot(int car, double forward, double right, boolean driver, int length) {
         /** How far along the set from the head end, in the heading. */
         double along() {
-            return car * LENGTH + LENGTH / 2 - forward;
+            return car * length + length / 2 - forward;
         }
     }
 
     static List<Spot> spots(Track.Side heading, int cars) {
+        return spots(heading, cars, CarBody.STANDARD);
+    }
+
+    static List<Spot> spots(Track.Side heading, int cars, CarBody body) {
         Track.Side right = right(heading);
         List<Spot> spots = new ArrayList<>();
-        for (Cell cell : cells(heading, cars)) {
+        for (Cell cell : cells(heading, cars, body)) {
             if (!bench(cell) || cell.y() != 1) continue;
             int along = cell.x() * heading.dx + cell.z() * heading.dz, across = cell.x() * right.dx + cell.z() * right.dz;
-            int car = along / LENGTH;
-            spots.add(new Spot(car, car * LENGTH + LENGTH / 2 - along, -across, along == 2 && across == 1));
+            int car = along / body.length;
+            spots.add(new Spot(car, car * body.length + body.length / 2 - along, -across, along == 2 && across == 1, body.length));
         }
         return spots;
     }
@@ -108,7 +107,9 @@ final class CarLayout {
      * passenger seat closest to the place; null when none is free.
      */
     static Spot pick(List<Spot> spots, java.util.function.Predicate<Spot> free, boolean chair, int car, double forward, double right) {
-        double along = car * LENGTH + LENGTH / 2 - forward;
+        if (spots.isEmpty()) return null;
+        int length = spots.getFirst().length();
+        double along = car * length + length / 2 - forward;
         Spot best = null;
         double distance = Double.MAX_VALUE;
         for (Spot spot : spots) {
@@ -140,12 +141,16 @@ final class CarLayout {
      * counted from: there the seats face it, and the driver has a desk on the left.
      */
     static List<Cell> cells(Track.Side heading, int cars) {
+        return cells(heading, cars, CarBody.STANDARD);
+    }
+
+    static List<Cell> cells(Track.Side heading, int cars, CarBody body) {
         Track.Side right = right(heading);
         List<Cell> cells = new ArrayList<>();
-        for (int step = 0; step < LENGTH * cars; step++) {
-            int along = step % LENGTH;
-            boolean connection = along == 0 || along == LENGTH - 1;
-            boolean end = step == 0 || step == LENGTH * cars - 1;
+        for (int step = 0; step < body.length * cars; step++) {
+            int along = step % body.length;
+            boolean connection = along == 0 || along == body.length - 1;
+            boolean end = step == 0 || step == body.length * cars - 1;
             for (int across = -1; across <= 1; across++) {
                 int x = heading.dx * step + right.dx * across, z = heading.dz * step + right.dz * across;
                 Track.Side outward = across > 0 ? right : right.opposite();
@@ -155,7 +160,7 @@ final class CarLayout {
                     if (across == 0 && !end) cells.add(new Cell(x, y, z, 0, 0, 0));
                     else if (connection) cells.add(new Cell(x, y, z, CONCRETE, BLUE,
                             across != 0 ? 0 : step == 0 ? FRONT_DOOR : REAR_DOOR));
-                    else if (door(along)) cells.add(new Cell(x, y, z, DOOR, panel(outward), across));
+                    else if (body.door(along)) cells.add(new Cell(x, y, z, DOOR, panel(outward), across));
                     else if (y == 1 && step <= 2) {
                         // Forward is against the heading, so the driver's left is the right of the heading.
                         if (step == 1 && across == 1) cells.add(new Cell(x, y, z, CONCRETE, BLACK, 0));

@@ -13,7 +13,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 PACK = Path(__file__).resolve().parent.parent / 'src/main/resources/assets/resource_pack'
-VERSION = [0, 17, 0]
+VERSION = [0, 21, 0]
 
 COLOURS = {
     'body': (214, 218, 222), 'stripe': (36, 84, 160), 'roof': (66, 70, 78), 'door': (224, 122, 40),
@@ -252,6 +252,25 @@ GEOMETRIES = {'closed': lambda: car(), 'left': lambda: car(open_left=True), 'rig
               'tail_open': lambda: cover('tail', shut=False), 'joint': joint}
 
 
+def long_body(build):
+    """Add one block each side of the centre. Keep doors, bogies and end walls aligned."""
+    def generate():
+        build()
+        for i, (colour, (x, y, z), (width, height, depth)) in enumerate(cubes):
+            end = z + depth
+            if z < 0 < end:
+                z -= 16
+                depth += 32
+            else:
+                z += 16 if z >= 0 else -16
+            cubes[i] = (colour, (x, y, z), (width, height, depth))
+    return generate
+
+
+for key, build in list(GEOMETRIES.items()):
+    GEOMETRIES['long_' + key] = build if key in ('joint', 'pantograph') else long_body(build)
+
+
 def uv(colour):
     i = NAMES.index(colour)
     return [i % 4 * 16 + 4, i // 4 * 16 + 4]
@@ -294,7 +313,7 @@ def pack():
         tilts.clear()
         build()
         shapes.append({'description': {'identifier': 'geometry.toka_car_' + name, 'texture_width': 64, 'texture_height': 64,
-                                       'visible_bounds_width': 16, 'visible_bounds_height': 6,
+                                       'visible_bounds_width': 18 if name.startswith('long_') else 16, 'visible_bounds_height': 6,
                                        'visible_bounds_offset': [0, 1, 0]},
                        'bones': [{'name': bone, 'pivot': [0, 0, 0], 'cubes': [
                            {**({'pivot': list(tilts[i][0]), 'rotation': [tilts[i][1], 0, 0]} if i in tilts else {}),
@@ -303,6 +322,8 @@ def pack():
                            for i, (c, origin, size) in enumerate(cubes) if (c == 'glass') == (bone == 'glass')]}
                            for bone in ('car', 'glass')]})
     write('models/entity/toka_car.geo.json', {'format_version': '1.12.0', 'minecraft:geometry': shapes})
+    if '--geometry-only' in sys.argv:
+        return
     texture = Image.new('RGBA', (64, 64), (0, 0, 0, 0))
     draw = ImageDraw.Draw(texture)
     for i, name in enumerate(NAMES):

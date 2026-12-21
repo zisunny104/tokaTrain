@@ -160,6 +160,7 @@ final class Trains {
         ticks++;
         if (!trains.isEmpty()) {
             double speed = Math.max(0.05, Math.min(0.8, plugin.getConfig().getDouble("speed", 0.3)));
+            speed = Math.min(speed, plugin.models().maximum() / 72.0);
             for (var it = trains.iterator(); it.hasNext(); ) {
                 Train train = it.next();
                 if (!train.tick(speed, trains)) {

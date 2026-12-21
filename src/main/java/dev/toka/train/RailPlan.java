@@ -225,7 +225,8 @@ final class RailPlan {
     Strain strain() {
         List<Rail> rails = rails();
         if (rails.isEmpty()) return new Strain(0, 0, 0);
-        var path = new CarPath();
+        // Check raw bogie geometry so visual compensation cannot hide a sharp grade.
+        var path = new CarPath(CarBody.STANDARD, false);
         for (int i = LEAD; i > 0; i--)
             path.add(new Line.Point(start.x() - heading.dx * i + .5, start.y(), start.z() - heading.dz * i + .5));
         for (Rail rail : rails)

@@ -89,8 +89,15 @@ final class Track {
      * lies where this one points: a set of cars is not thrown off by that. Null only where there is no rail at all.
      */
     static Pos onward(Rails rails, Pos previous, Pos current) {
+        return onward(rails, previous, current, (x, z) -> {});
+    }
+
+    static Pos onward(Rails rails, Pos previous, Pos current, java.util.function.BiConsumer<Integer, Integer> missing) {
         int shape = rails.shape(current.x(), current.y(), current.z());
-        if (shape < 0) return null;
+        if (shape < 0 || shape >= ENDS.length) {
+            missing.accept(current.x() >> 4, current.z() >> 4);
+            return null;
+        }
         // Out of the end of this rail that does not lead back; straight on if neither end leads back.
         Side travel = null;
         for (Side side : Side.values())
@@ -101,16 +108,14 @@ final class Track {
         // of its ends would turn off the line, and which way would depend on the direction of travel.
         Side out = travel;
         if (ENDS[shape][0] == back || ENDS[shape][1] == back) {
-            Pos joined = next(rails, previous, current);
-            if (joined != null) return joined;
             out = ENDS[shape][0] == back ? ENDS[shape][1] : ENDS[shape][0];
         }
-        for (Side side : new Side[]{out, travel}) {
-            for (int y : new int[]{current.y(), current.y() + 1, current.y() - 1}) {
-                var pos = new Pos(current.x() + side.dx, y, current.z() + side.dz);
-                if (rails.shape(pos.x(), pos.y(), pos.z()) >= 0) return pos;
-            }
-        }
+        Pos joined = neighbour(rails, current, out);
+        if (joined != null) return joined;
+        // A switch facing away can still be crossed, but a curved exit never jumps straight ahead.
+        int x = current.x() + out.dx, z = current.z() + out.dz;
+        if (rails.shape(x, current.y(), z) >= 0) return new Pos(x, current.y(), z);
+        missing.accept(x >> 4, z >> 4);
         return null;
     }
 

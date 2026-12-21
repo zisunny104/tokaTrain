@@ -52,8 +52,40 @@ final class TrainWindows implements Listener, AutoCloseable {
     }
     void open(Player player) {
         menu(player, t("title"), "", List.of(button("overview", () -> overview(player)),
-                button("routes", () -> routes(player, 0)), button("fare", () -> fare(player)), button("close", () -> {})));
+                button("routes", () -> routes(player, 0)), button("fare", () -> fare(player)),
+                new Button("/train car show", "textures/items/minecart_normal", () -> models(player, 0)), button("close", () -> {})));
     }
+    private void models(Player player, int requested) {
+        if (!allowed(player)) return;
+        TrainModels snapshot = plugin.models();
+        var list = List.copyOf(snapshot.entries().values());
+        int pages = Math.max(1, (list.size() + 7) / 8), page = Math.max(0, Math.min(requested, pages - 1));
+        var buttons = new ArrayList<Button>();
+        for (var model : list.subList(page * 8, Math.min(list.size(), page * 8 + 8))) {
+            String speed = java.math.BigDecimal.valueOf(Math.min(snapshot.maximum(), model.speed())).stripTrailingZeros().toPlainString();
+            String label = model.name() + " · " + model.id() + "\n" + speed + " km/h";
+            buttons.add(new Button(label, "textures/items/minecart_normal", () -> {
+                if (!snapshot.equals(plugin.models())) { player.sendMessage(t("changed")); return; }
+                int max = plugin.trains().maxCars();
+                var form = new FormWindowCustom(model.name());
+                form.addElement(new ElementInput(t("cars"), "1–" + max, "1"));
+                show(player, form, event -> {
+                    if (event.wasClosed() || !(event.getResponse() instanceof FormResponseCustom response)) return;
+                    if (!snapshot.equals(plugin.models())) { player.sendMessage(t("changed")); return; }
+                    try {
+                        int count = Integer.parseInt(input(response, 0));
+                        if (count < 1 || count > plugin.trains().maxCars()) throw new IllegalArgumentException();
+                        dispatch(player, "train car show " + count + " " + model.id());
+                    } catch (IllegalArgumentException invalid) { player.sendMessage(t("invalid")); }
+                });
+            }));
+        }
+        if (page > 0) buttons.add(button("previous", () -> models(player, page - 1)));
+        if (page + 1 < pages) buttons.add(button("next", () -> models(player, page + 1)));
+        buttons.add(button("back", () -> open(player)));
+        menu(player, "/train car show " + (page + 1) + "/" + pages, "", buttons);
+    }
+
     private void overview(Player player) {
         if (!allowed(player)) return;
         menu(player, t("overview"), t("overviewBody", plugin.getDescription().getVersion(), plugin.routes().names().size(),

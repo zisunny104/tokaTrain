@@ -24,7 +24,21 @@
     "pantograph": "geometry.toka_car_pantograph",
     "cover_open": "geometry.toka_car_cover_open",
     "tail_open": "geometry.toka_car_tail_open",
-    "joint": "geometry.toka_car_joint"
+    "joint": "geometry.toka_car_joint",
+    "long_closed": "geometry.toka_car_long_closed",
+    "long_left": "geometry.toka_car_long_left",
+    "long_right": "geometry.toka_car_long_right",
+    "long_both": "geometry.toka_car_long_both",
+    "long_cover": "geometry.toka_car_long_cover",
+    "long_tail": "geometry.toka_car_long_tail",
+    "long_head": "geometry.toka_car_long_head",
+    "long_head_left": "geometry.toka_car_long_head_left",
+    "long_head_right": "geometry.toka_car_long_head_right",
+    "long_head_both": "geometry.toka_car_long_head_both",
+    "long_pantograph": "geometry.toka_car_long_pantograph",
+    "long_cover_open": "geometry.toka_car_long_cover_open",
+    "long_tail_open": "geometry.toka_car_long_tail_open",
+    "long_joint": "geometry.toka_car_long_joint"
    },
    "render_controllers": [
     "controller.render.toka_car"

@@ -24,7 +24,10 @@ final class Cars {
             File file = file(n);
             if (!file.exists()) continue;
             var set = new StandingCar(plugin, file);
-            if (set.exists()) add(set, file);
+            if (set.exists()) {
+                if (!set.packPresent()) plugin.getLogger().warning("Missing train pack for " + file.getName());
+                add(set, file);
+            }
         }
     }
 
@@ -44,11 +47,12 @@ final class Cars {
         plugin.getServer().getPluginManager().registerEvents(set, plugin);
     }
 
-    StandingCar.Result place(Player player, int cars, boolean shell) {
+    StandingCar.Result place(Player player, int cars, boolean shell, String model) {
         for (int n = 1; n <= most(); n++) {
             File file = file(n);
             if (files.contains(file)) continue;
             var set = new StandingCar(plugin, file);
+            if (shell) set.model(model);
             StandingCar.Result result = set.place(player, cars, shell);
             if (set.exists()) {
                 add(set, file);

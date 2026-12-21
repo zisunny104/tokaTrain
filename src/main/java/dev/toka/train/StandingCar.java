@@ -49,7 +49,7 @@ final class StandingCar implements Listener {
     private record Rider(CarSeat seat, Player player, int car, double forward, double right) {}
 
     /** Where the middle of each car was last worked out to be, and for what. */
-    private double[] middles = new double[0];
+    private CarPath.Pose[] poses = new CarPath.Pose[0];
     private Drive coupledDrive;
     private double coupledAt;
     private int coupledSize;
@@ -96,7 +96,7 @@ final class StandingCar implements Listener {
         if (nearest < Double.MAX_VALUE) return nearest;
         Track.Side heading = place.heading();
         for (int i = 0; i < place.cars(); i++) {
-            int middle = i * CarLayout.LENGTH + CarLayout.LENGTH / 2;
+            int middle = i * body.length + body.length / 2;
             nearest = Math.min(nearest, player.distanceSquared(new Vector3(place.origin().x() + heading.dx * middle + 0.5,
                     place.origin().y() + 1, place.origin().z() + heading.dz * middle + 0.5)));
         }
@@ -134,6 +134,33 @@ final class StandingCar implements Listener {
     /** The rails the floor stands in for, to be put back. */
     private final Map<Track.Pos, Rail> taken = new HashMap<>();
 
+    private String modelId = "standard";
+    private TrainModels.Model activeModel;
+
+    private CarBody body = CarBody.STANDARD;
+
+    void model(String id) {
+        modelId = id;
+        body = plugin.models().resolve(id).body();
+    }
+
+    boolean packPresent() { return !place.shell() || available(); }
+
+    private boolean available() {
+        var model = plugin.models().entries().get(modelId);
+        return model != null && CarModel.available(model.entity());
+    }
+
+    private boolean passengerSeat(CarLayout.Cell cell) {
+        if (!CarLayout.bench(cell)) return false;
+        int along = cell.x() * place.heading().dx + cell.z() * place.heading().dz;
+        return settings().availableRow(along % body.length);
+    }
+
+    private TrainModels.Model settings() {
+        return place.shell() ? plugin.models().resolve(modelId) : TrainModels.STANDARD;
+    }
+
     StandingCar(Main plugin, File file) {
         this.plugin = plugin;
         this.file = file;
@@ -143,8 +170,10 @@ final class StandingCar implements Listener {
         if (!config.exists("world")) return;
         // Cars written down without a format stood one block higher.
         int y = config.getInt("y") + (config.getInt("format", 1) < 2 ? 1 : 0);
+        if (config.getBoolean("shell", false)) body = CarBody.parse(config.getString("body", "standard"));
         remember(new Place(config.getString("world"), new Track.Pos(config.getInt("x"), y, config.getInt("z")),
                 Track.Side.valueOf(config.getString("heading")), config.getInt("cars", 1), config.getBoolean("shell", false)));
+        modelId = config.getString("model", "standard");
         open = config.getInt("doors", 0);
         away = config.getBoolean("away", false);
         for (String text : config.getStringList("kept")) cells.remove(position(text.split(",")));
@@ -167,7 +196,7 @@ final class StandingCar implements Listener {
         cells.clear();
         taken.clear();
         if (next == null) return;
-        for (CarLayout.Cell cell : CarLayout.cells(next.heading(), next.cars()))
+        for (CarLayout.Cell cell : CarLayout.cells(next.heading(), next.cars(), body))
             // Under an entity the same places are filled, with blocks that cannot be seen, and the way through is lit.
             cells.put(new Track.Pos(next.origin().x() + cell.x(), next.origin().y() + cell.y(), next.origin().z() + cell.z()),
                     next.shell() ? unseen(next.heading(), cell) : cell);
@@ -196,11 +225,15 @@ final class StandingCar implements Listener {
             all.put("cars", place.cars());
             all.put("format", 2);
             all.put("shell", place.shell());
+            if (place.shell()) {
+                all.put("model", modelId);
+                all.put("body", body.id);
+            }
         }
         if (place != null && drive != null) all.put("away", true);
         else if (place != null) {
             all.put("doors", open);
-            all.put("kept", CarLayout.cells(place.heading(), place.cars()).stream()
+            all.put("kept", CarLayout.cells(place.heading(), place.cars(), body).stream()
                     .map(c -> new Track.Pos(place.origin().x() + c.x(), place.origin().y() + c.y(), place.origin().z() + c.z()))
                     .filter(pos -> !cells.containsKey(pos)).map(StandingCar::text).toList());
             all.put("rails", taken.entrySet().stream().map(e -> text(e.getKey()) + "," + e.getValue().id() + "," + e.getValue().data()).toList());
@@ -225,13 +258,13 @@ final class StandingCar implements Listener {
      */
     Result place(Player player, int cars, boolean shell) {
         if (place != null) return Result.EXISTS;
-        if (shell && !CarModel.registered()) return Result.NO_ENTITY;
+        if (shell && (!CarModel.registered() || !available())) return Result.NO_ENTITY;
         Level level = player.getLevel();
         Track.Side heading = Signs.facing(player.getYaw());
         var origin = new Track.Pos(player.getFloorX(), player.getFloorY(), player.getFloorZ());
         var rails = Trains.rails(level);
         int straight = heading.dz != 0 ? 0 : 1;
-        int length = CarLayout.LENGTH * cars;
+        int length = body.length * cars;
         boolean stations = shell ? plugin.getConfig().getBoolean("car-stations", false) : plugin.getConfig().getBoolean("powered-rails", true);
         var station = stations ? Track.stretch(rails, pos -> level.getBlockIdAt(pos.x(), pos.y(), pos.z()) == Block.POWERED_RAIL, origin)
                 : java.util.List.<Track.Pos>of();
@@ -434,6 +467,7 @@ final class StandingCar implements Listener {
      * the front being the end the cars were set down from.
      */
     void refresh() {
+        if (place.shell() && !available() && drive == null) return;
         status();
         Level level = level();
         if (level == null) return;
@@ -448,7 +482,7 @@ final class StandingCar implements Listener {
         hide();
         Track.Side heading = place.heading();
         for (int i = 0; i < place.cars(); i++) {
-            int middle = i * CarLayout.LENGTH + CarLayout.LENGTH / 2;
+            int middle = i * body.length + body.length / 2;
             var position = new Vector3(place.origin().x() + heading.dx * middle + 0.5, place.origin().y() + 1,
                     place.origin().z() + heading.dz * middle + 0.5);
             if (level.getChunkIfLoaded(position.getFloorX() >> 4, position.getFloorZ() >> 4) != null) dress(level, position, i);
@@ -456,7 +490,7 @@ final class StandingCar implements Listener {
     }
 
     private Vector3 onLine(int car) {
-        CarPath.Pose pose = drive.path.atLength(middle(car));
+        CarPath.Pose pose = poseOf(car);
         return new Vector3(pose.x(), pose.y() + 1, pose.z());
     }
 
@@ -486,7 +520,7 @@ final class StandingCar implements Listener {
             Skin joint = skins.get(skins.size() - 1);
             if (drive == null) {
                 Track.Side heading = place.heading();
-                double along = car * CarLayout.LENGTH - 0.5;
+                double along = car * body.length - 0.5;
                 carry(joint.entity(), place.origin().x() + heading.dx * along + 0.5, place.origin().y() + 1,
                         place.origin().z() + heading.dz * along + 0.5, joint.entity().yaw);
             }
@@ -495,7 +529,8 @@ final class StandingCar implements Listener {
         if (car == 0) skin(level, position, car, true, CarModel.HEAD + ((open & 1) << 1 | (open & 2) >> 1));
         else skin(level, position, car, false, open & 3);
         // Every other car draws current, and a car on its own as well.
-        if (plugin.getConfig().getBoolean("pantograph", true) && (place.cars() == 1 || car % 2 == 1))
+        Boolean pantograph = settings().pantograph();
+        if ((pantograph != null ? pantograph : plugin.getConfig().getBoolean("pantograph", true)) && (place.cars() == 1 || car % 2 == 1))
             skin(level, position, car, false, CarModel.PANTOGRAPH);
         if (car == 0) skin(level, position, car, true, (open & 4) != 0 ? CarModel.FRONT_OPEN : CarModel.FRONT);
         if (car == place.cars() - 1) skin(level, position, car, false, (open & 8) != 0 ? CarModel.BACK_OPEN : CarModel.BACK);
@@ -504,9 +539,9 @@ final class StandingCar implements Listener {
     private void moveSkins() {
         for (Skin skin : skins) {
             if (skin.entity().closed) continue;
-            CarPath.Pose pose = drive.path.atLength(middle(skin.car()));
-            if (skin.joint()) pose = CarPath.joint(drive.path.atLength(middle(skin.car() - 1)), pose);
-            skin.entity().tip(skin.backward() ? pose.pitch() : -pose.pitch());
+            CarPath.Pose pose = poseOf(skin.car());
+            if (skin.joint()) pose = drive.path.connector(poseOf(skin.car() - 1), pose);
+            skin.entity().tip(pose.modelPitch(skin.backward()));
             carry(skin.entity(), pose.x(), pose.y() + 1, pose.z(), (pose.yaw() + (skin.backward() ? 0 : 180)) % 360);
         }
     }
@@ -533,7 +568,8 @@ final class StandingCar implements Listener {
         var chunk = level.getChunk(position.getFloorX() >> 4, position.getFloorZ() >> 4, false);
         var skin = new CarModel(chunk, cn.nukkit.entity.Entity.getDefaultNBT(position));
         skin.setRotation(yaw(backward ? place.heading().opposite() : place.heading()), 0);
-        skin.shape(variant);
+        skin.appearance(settings().entity());
+        skin.shape(body.variantOffset + variant);
         skin.spawnToAll();
         skins.add(new Skin(skin, car, backward, variant == CarModel.JOINT));
     }
@@ -578,17 +614,18 @@ final class StandingCar implements Listener {
         CarLayout.Cell original = original(pos);
         if (original == null) return;
         int spot = driverSpot(pos);
+        if (place.shell() && !available()) return;
         if (player.riding == null) {
             if (original.side() != 0) clickDoor(original.side());
             else if (spot != 0 && inside(player)) sit(player, driverChair(), true);
-            else if (CarLayout.bench(original) && inside(player)) sit(player, pos, false);
+            else if (passengerSeat(original) && inside(player)) sit(player, pos, false);
             else if (middle(original) && inside(player)) sitNear(player, pos, 3);
         }
     }
 
     /** The block of the car as it would be seen, also where an entity hides it. */
     private CarLayout.Cell original(Track.Pos pos) {
-        for (CarLayout.Cell cell : CarLayout.cells(place.heading(), place.cars()))
+        for (CarLayout.Cell cell : CarLayout.cells(place.heading(), place.cars(), body))
             if (place.origin().x() + cell.x() == pos.x() && place.origin().y() + cell.y() == pos.y()
                     && place.origin().z() + cell.z() == pos.z()) return cell;
         return null;
@@ -607,8 +644,8 @@ final class StandingCar implements Listener {
     private void sitNear(Player player, Track.Pos floor, double reach) {
         Track.Pos best = null;
         double distance = reach * reach;
-        for (CarLayout.Cell cell : CarLayout.cells(place.heading(), place.cars())) {
-            if (!CarLayout.bench(cell)) continue;
+        for (CarLayout.Cell cell : CarLayout.cells(place.heading(), place.cars(), body)) {
+            if (!passengerSeat(cell)) continue;
             var pos = new Track.Pos(place.origin().x() + cell.x(), place.origin().y() + cell.y(), place.origin().z() + cell.z());
             double dx = pos.x() - floor.x(), dz = pos.z() - floor.z();
             // Of the two sides, the one nearer to where the player stands.
@@ -651,10 +688,10 @@ final class StandingCar implements Listener {
         if (block.canBeActivated() || !cn.nukkit.utils.Rail.isRailBlock(block.getId())
                 && player.getInventory().getItemInHand().getId() != Block.AIR) return;
         for (int car = 0; car < place.cars(); car++) {
-            CarPath.Pose pose = drive.path.atLength(middle(car));
+            CarPath.Pose pose = poseOf(car);
             double dx = block.getFloorX() + 0.5 - pose.x(), dz = block.getFloorZ() + 0.5 - pose.z();
             double forward = dx * pose.dx() + dz * pose.dz(), right = dz * pose.dx() - dx * pose.dz();
-            if (Math.abs(forward) > CarLayout.LENGTH / 2.0 || Math.abs(right) > 1.6
+            if (Math.abs(forward) > body.length / 2.0 || Math.abs(right) > 1.6
                     || Math.abs(block.getFloorY() - pose.y() - pose.slope() * forward) > 2) continue;
             event.setCancelled();
             int now = plugin.getServer().getTick();
@@ -668,15 +705,16 @@ final class StandingCar implements Listener {
         if (!CarModel.registered()) return;
         riders.removeIf(rider -> rider.seat().closed || !rider.player().isOnline());
         boolean chair = driver() == null && (player.getName().equals(lastDriver) || car == 0 && forward >= 2);
-        CarLayout.Spot spot = CarLayout.pick(CarLayout.spots(place.heading(), place.cars()),
-                free -> riders.stream().noneMatch(r -> r.car() == free.car() && r.forward() == free.forward() && r.right() == free.right())
+        CarLayout.Spot spot = CarLayout.pick(CarLayout.spots(place.heading(), place.cars(), body),
+                free -> (free.driver() || settings().availableRow((int) free.along() % body.length))
+                        && riders.stream().noneMatch(r -> r.car() == free.car() && r.forward() == free.forward() && r.right() == free.right())
                         && (!free.driver() || driver() == null),
                 chair, car, forward, right);
         if (spot == null) {
             plugin.hint(player, "car.NO_SEAT");
             return;
         }
-        CarPath.Pose pose = drive.path.atLength(middle(spot.car()));
+        CarPath.Pose pose = poseOf(spot.car());
         double[] at = pose.point(spot.forward(), spot.right(), 0);
         CarSeat seat = mount(player, new Vector3(at[0], at[1] + 1, at[2]), aisle(pose, spot.forward()), spot.driver());
         riders.add(new Rider(seat, player, spot.car(), spot.forward(), spot.right()));
@@ -792,6 +830,7 @@ final class StandingCar implements Listener {
         if (level == null) return Result.NONE;
         if (drive != null && running != null) return Result.MOVING;
         if (!place.shell()) return Result.NOT_SHELL;
+        if (!available()) return Result.NO_ENTITY;
         if (drive == null && !trackAhead(level)) return Result.END;
         if (drive != null) {
             // Halted on the line: drive on from the same run, reading the switches ahead as they are now.
@@ -814,7 +853,7 @@ final class StandingCar implements Listener {
             }
         }
         Track.Side heading = place.heading();
-        int length = CarLayout.LENGTH * place.cars();
+        int length = body.length * place.cars();
         var straight = new java.util.ArrayList<Track.Pos>(length);
         for (int along = length - 1; along >= 0; along--)
             straight.add(cellPos(heading.dx * along, 0, heading.dz * along));
@@ -822,8 +861,9 @@ final class StandingCar implements Listener {
         clearBlocks(level);
         cells.clear();
         taken.clear();
+        activeModel = settings().withBody(body);
         drive = new Drive(Trains.rails(level), ground(level), straight, plugin.getConfig().getBoolean("car-stations", false),
-                (head, toward) -> fits(level, head, toward));
+                (head, toward) -> fits(level, head, toward), activeModel);
         // With nobody at the desk, as when started by command, it runs by itself.
         drive.manual = driver() != null;
         if (drive.manual) {
@@ -877,7 +917,7 @@ final class StandingCar implements Listener {
         if (open != 0) doors(0, false);
         Place from = place;
         Track.Side heading = from.heading();
-        int length = CarLayout.LENGTH * from.cars();
+        int length = body.length * from.cars();
         Track.Pos other = cellPos(heading.dx * (length - 1), 0, heading.dz * (length - 1));
         clearBlocks(level);
         remember(new Place(from.world(), other, heading.opposite(), from.cars(), true));
@@ -911,9 +951,9 @@ final class StandingCar implements Listener {
             if (seat.closed || !(seat.getPassenger() instanceof Player player)) continue;
             int dx = seat.getFloorX() - place.origin().x(), dz = seat.getFloorZ() - place.origin().z();
             int along = dx * heading.dx + dz * heading.dz, across = dx * right.dx + dz * right.dz;
-            int car = along / CarLayout.LENGTH;
+            int car = along / body.length;
             // Forward and right as the set drives: both the other way round from the heading.
-            riders.add(new Rider(seat, player, car, car * CarLayout.LENGTH + CarLayout.LENGTH / 2 - along, -across));
+            riders.add(new Rider(seat, player, car, car * body.length + body.length / 2 - along, -across));
         }
     }
 
@@ -924,17 +964,19 @@ final class StandingCar implements Listener {
         return null;
     }
 
-    private double middle(int car) {
-        if (drive != coupledDrive || drive.position != coupledAt || drive.path.size() != coupledSize || middles.length != place.cars()) {
+    private CarPath.Pose poseOf(int car) {
+        if (drive != coupledDrive || drive.position != coupledAt || drive.path.size() != coupledSize || poses.length != place.cars()) {
             coupledDrive = drive;
             coupledAt = drive.position;
             coupledSize = drive.path.size();
-            middles = new double[place.cars()];
-            // The head car is counted from the head by length; each other one is coupled to the car ahead of it.
-            middles[0] = drive.path.distance(drive.position + CarLayout.LENGTH * place.cars() - 1) - CarLayout.LENGTH / 2;
-            for (int i = 1; i < middles.length; i++) middles[i] = drive.path.follow(middles[i - 1]);
+            if (poses.length != place.cars()) poses = new CarPath.Pose[place.cars()];
+            double middle = drive.path.distance(drive.position + body.length * place.cars() - 1) - body.length / 2;
+            for (int i = 0; i < poses.length; i++) {
+                if (i > 0) middle = drive.path.follow(middle);
+                poses[i] = drive.path.atLength(middle);
+            }
         }
-        return middles[car];
+        return poses[car];
     }
 
     private void move() {
@@ -951,13 +993,13 @@ final class StandingCar implements Listener {
                     : seat.lever > 0.5 ? 2 : seat.lever < -0.5 ? -2 : 0;
         }
         Drive.State state = drive.tick(lever,
-                Math.max(0.05, Math.min(1.2, plugin.getConfig().getDouble("car-speed", 0.7))));
+                plugin.models().limit(activeModel));
         waiting = state == Drive.State.WAITING;
         if (plugin.getServer().getTick() % 5 == 0) status();
         moveSkins();
         riders.removeIf(rider -> rider.seat().closed || !rider.player().isOnline());
         for (Rider rider : riders) {
-            CarPath.Pose pose = drive.path.atLength(middle(rider.car()));
+            CarPath.Pose pose = poseOf(rider.car());
             double[] at = pose.point(rider.forward(), rider.right(), 0);
             carry(rider.seat(), at[0], at[1] + 1, at[2], pose.yaw());
         }
@@ -991,7 +1033,7 @@ final class StandingCar implements Listener {
                 + (keysSeen ? "seen" : "never seen") + ", " + drive.where());
         for (Rider rider : riders) {
             if (rider.seat().closed) continue;
-            rider.seat().aisle = aisle(drive.path.atLength(middle(rider.car())), rider.forward());
+            rider.seat().aisle = aisle(poseOf(rider.car()), rider.forward());
             if (!rider.seat().driver) plugin.hint(rider.player(), "car.halted");
             else {
                 if (why.equals("end")) neutral(rider);
@@ -1030,7 +1072,7 @@ final class StandingCar implements Listener {
         Track.Side heading = place.heading(), right = CarLayout.right(heading);
         for (Rider rider : riders) {
             if (rider.seat().closed) continue;
-            int along = rider.car() * CarLayout.LENGTH + CarLayout.LENGTH / 2 - (int) Math.round(rider.forward());
+            int along = rider.car() * body.length + body.length / 2 - (int) Math.round(rider.forward());
             int across = -(int) Math.round(rider.right());
             Track.Pos bench = cellPos(heading.dx * along + right.dx * across, 1, heading.dz * along + right.dz * across);
             carry(rider.seat(), bench.x() + 0.5, bench.y(), bench.z() + 0.5, yaw(heading.opposite()));
@@ -1058,7 +1100,7 @@ final class StandingCar implements Listener {
                 if (cell != null && cell.id() != 0 && cell.id() != Block.LIGHT_BLOCK) stuck = true;
             }
             if (!stuck) continue;
-            int along = Math.max(1, Math.min(CarLayout.LENGTH * place.cars() - 2,
+            int along = Math.max(1, Math.min(body.length * place.cars() - 2,
                     (x - origin.x()) * heading.dx + (z - origin.z()) * heading.dz));
             player.teleport(new Vector3(origin.x() + heading.dx * along + 0.5, origin.y() + 1, origin.z() + heading.dz * along + 0.5));
         }
@@ -1081,7 +1123,7 @@ final class StandingCar implements Listener {
 
     /** Whether the cars could be built with the head on that rail; a chunk that is not loaded is found out on arriving. */
     private boolean fits(Level level, Track.Pos head, Track.Side toward) {
-        for (CarLayout.Cell cell : CarLayout.cells(toward, place.cars())) {
+        for (CarLayout.Cell cell : CarLayout.cells(toward, place.cars(), body)) {
             int x = head.x() + cell.x(), y = head.y() + cell.y(), z = head.z() + cell.z();
             if (level.getChunkIfLoaded(x >> 4, z >> 4) == null) continue;
             int id = level.getBlockIdAt(x, y, z);
@@ -1135,9 +1177,11 @@ final class StandingCar implements Listener {
     }
 
     private void clickDoor(int side) {
-        if (!plugin.getConfig().getBoolean("click-doors", true) || (open & CarLayout.doorBit(side)) != 0
+        var model = settings();
+        boolean enabled = model.clickDoors() != null ? model.clickDoors() : plugin.getConfig().getBoolean("click-doors", true);
+        if (!enabled || (open & CarLayout.doorBit(side)) != 0
                 || doors(side, true) != Result.OK) return;
-        int seconds = plugin.getConfig().getInt("door-seconds", 10);
+        int seconds = model.doorSeconds() != null ? model.doorSeconds() : plugin.getConfig().getInt("door-seconds", 10);
         if (seconds > 0) shutLater(side, doorChange, seconds * 20);
     }
 
@@ -1177,8 +1221,9 @@ final class StandingCar implements Listener {
     private CarSeat mount(Player player, Vector3 position, Vector3 aisle, boolean driver) {
         seats.removeIf(seat -> seat.closed);
         var chunk = player.getLevel().getChunk(position.getFloorX() >> 4, position.getFloorZ() >> 4, false);
+        Double height = settings().seatHeight();
         var seat = new CarSeat(plugin, this, chunk, cn.nukkit.entity.Entity.getDefaultNBT(position), aisle,
-                (float) plugin.getConfig().getDouble("seat-height", 1.5));
+                height != null ? height.floatValue() : (float) plugin.getConfig().getDouble("seat-height", 1.5));
         seat.driver = driver;
         seat.spawnToAll();
         seats.add(seat);

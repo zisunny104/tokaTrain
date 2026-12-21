@@ -38,6 +38,126 @@ public class DriveTest {
         return drive;
     }
 
+    @Test public void reachesEightyAndBrakesToTheLastRail() {
+        south(0, 900);
+        Drive d = drive();
+        double peak = 0;
+        for (int tick = 0; tick < 2000; tick++) {
+            double previous = d.position;
+            Drive.State state = d.tick(2, 1.2);
+            assertTrue(d.position - previous <= 80.0 / 72 + 1e-8);
+            peak = Math.max(peak, d.speed);
+            if (state == Drive.State.END) break;
+        }
+        assertEquals(80, peak * 72, 1e-8);
+        assertEquals(888, d.position, 1e-8);
+        assertEquals(0, d.speed, 0);
+        assertEquals(0.7, Drive.speedLimit(0.7), 0);
+    }
+
+    @Test public void brakesBeforeBendAndHoldsUntilTailClears() {
+        south(0, 500);
+        world.put(new Track.Pos(0, 0, 500), 9);
+        for (int x = 1; x <= 500; x++) world.put(new Track.Pos(x, 0, 500), 1);
+        Drive d = drive();
+        double before = 0, corner = 0, tail = 0, after = 0;
+        for (int tick = 0; tick < 3000; tick++) {
+            double head = d.path.distance(d.position + 12);
+            if (d.tick(2, 1.2) == Drive.State.END) break;
+            assertEquals(d.speed, d.path.distance(d.position + 12) - head, 1e-7);
+            if (head < 330) before = Math.max(before, d.speed);
+            if (head > 490 && head < 495) corner = d.speed;
+            if (head > 506 && head < 508) tail = d.speed;
+            if (head > 750) after = Math.max(after, d.speed);
+        }
+        assertEquals(Drive.MAX_SPEED, before, 1e-7);
+        assertTrue(corner > 0 && corner < 0.5);
+        assertTrue(tail > 0 && tail < 0.5);
+        assertEquals(Drive.MAX_SPEED, after, 1e-7);
+        assertEquals(500, d.front().x());
+    }
+
+    @Test public void waitsAcrossCurvedChunkBoundaryWithoutTakingStraightRail() {
+        var straight = new ArrayList<Track.Pos>();
+        for (int z = 0; z < 20; z++) {
+            Track.Pos rail = new Track.Pos(15, 0, z);
+            world.put(rail, z == 14 ? 9 : 0);
+            if (z < LENGTH) straight.add(rail);
+        }
+        loaded = false;
+        Drive d = new Drive(rails, new Drive.Ground() {
+            public boolean powered(Track.Pos p) { return false; }
+            public boolean loaded(int x, int z) { return x == 0 || loaded; }
+        }, straight, false, (p, side) -> true);
+        assertEquals(Drive.State.WAITING, run(d, 2));
+        assertEquals(14, d.front().z());
+        loaded = true;
+        world.put(new Track.Pos(16, 0, 14), 1);
+        assertEquals(Drive.State.END, run(d, 2));
+        assertEquals(new Track.Pos(16, 0, 14), d.front());
+    }
+
+    @Test public void eightCarsStayCoupledOverReverseBendsAndGrades() {
+        checkCouplings(CarBody.STANDARD);
+        checkCouplings(CarBody.LONG);
+    }
+
+    private void checkCouplings(CarBody body) {
+        CarPath path = new CarPath(body);
+        for (int i = 0; i < 480; i++) {
+            double t = (i - 150) / 30.0;
+            path.add(new Line.Point(10 * Math.sin(t), 4 * Math.cos(t * 1.5), i));
+        }
+        double[] last = new double[8];
+        for (double head = 120; head < 460; head += 0.5) {
+            double middle = head;
+            CarPath.Pose front = null;
+            for (int car = 0; car < 8; car++) {
+                CarPath.Pose pose = path.atLength(middle);
+                if (front != null) {
+                    assertTrue(path.room(front, pose) >= 0.049);
+                    assertEquals(0, path.separation(front, pose), 0.001);
+                    double[] a = front.point(-(body.length / 2.0), 0, 0), b = pose.point((body.length / 2.0), 0, 0);
+                    assertTrue(Math.hypot(Math.hypot(a[0]-b[0], a[1]-b[1]), a[2]-b[2]) < 0.2);
+                }
+                if (head > 120) assertEquals(0.5, middle - last[car], 0.03);
+                last[car] = middle;
+                front = pose;
+                middle = path.follow(middle);
+            }
+        }
+    }
+
+    @Test public void eightCarsStopCentredAtStationAfterHighSpeedApproach() {
+        south(0, 1100);
+        var straight = new ArrayList<Track.Pos>();
+        for (int z = 0; z < 104; z++) straight.add(new Track.Pos(0, 0, z));
+        Drive d = new Drive(rails, new Drive.Ground() {
+            public boolean powered(Track.Pos p) { return p.z() >= 800 && p.z() <= 803; }
+            public boolean loaded(int x, int z) { return true; }
+        }, straight, true, (p, side) -> true);
+        Drive.State state = Drive.State.MOVING;
+        double peak = 0;
+        for (int tick = 0; tick < 2000 && state == Drive.State.MOVING; tick++) {
+            state = d.tick(0, Drive.MAX_SPEED);
+            peak = Math.max(peak, d.speed);
+        }
+        assertEquals(Drive.MAX_SPEED, peak, 1e-8);
+        assertEquals(Drive.State.ARRIVED, state);
+        assertEquals(853, d.head().z());
+        assertTrue(d.standable());
+    }
+
+    @Test public void crestAndValleyHaveLowerLimitsThanStraightGrades() {
+        CarPath path = new CarPath();
+        for (int i = 0; i < 300; i++)
+            path.add(new Line.Point(0, Math.abs(Math.min(i, 200 - i)), i));
+        double max = Drive.MAX_SPEED;
+        assertEquals(max, path.safeSpeed(path.distance(40), 13, max, 12, 0.004), 1e-6);
+        assertTrue(path.safeSpeed(path.distance(100), 13, max, 12, 0.004) < 0.5);
+        assertTrue(path.safeSpeed(path.distance(200), 13, max, 12, 0.004) < 0.5);
+    }
+
     private static Drive.State run(Drive drive, double lever) {
         for (int i = 0; i < 5000; i++) {
             Drive.State state = drive.tick(lever, 0.7);

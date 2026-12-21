@@ -1,0 +1,6 @@
+name: Standard
+body: standard
+entity: toka:car
+max-speed: 80
+acceleration: 1.6
+braking: 1.6

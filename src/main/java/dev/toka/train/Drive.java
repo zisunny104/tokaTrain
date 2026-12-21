@@ -21,13 +21,25 @@ final class Drive {
         boolean loaded(int chunkX, int chunkZ);
     }
 
-    private static final double ACCELERATION = 0.004;
+    private final double acceleration, brakingRate;
     /** What running without power or brake loses each tick: from 0.4 to a halt takes about 40 seconds. */
     private static final double COASTING = 0.0005;
-    /** How many rails ahead of the head are read. */
-    private static final int AHEAD = 160, LIMIT = 20000;
+    static final double MAX_SPEED = 80.0 / 72;
+    private static final int LIMIT = 20000;
 
-    final CarPath path = new CarPath();
+    static double speedLimit(double configured) {
+        return Double.isFinite(configured) ? Math.max(1.0 / 72, Math.min(MAX_SPEED, configured)) : MAX_SPEED;
+    }
+
+    private double headDistance(double tail) {
+        return path.distance(tail + length - 1);
+    }
+
+    private double stoppingDistance() {
+        return speed * speed / (2 * brakingRate);
+    }
+
+    final CarPath path;
     private final List<Track.Pos> blocks = new ArrayList<>();
     private final Ground ground;
     private final Track.Rails rails;
@@ -52,6 +64,14 @@ final class Drive {
     /** @param straight the rails under the set, from its tail to its head */
     Drive(Track.Rails rails, Ground ground, List<Track.Pos> straight, boolean stations,
             java.util.function.BiPredicate<Track.Pos, Track.Side> fits) {
+        this(rails, ground, straight, stations, fits, TrainModels.STANDARD);
+    }
+
+    Drive(Track.Rails rails, Ground ground, List<Track.Pos> straight, boolean stations,
+            java.util.function.BiPredicate<Track.Pos, Track.Side> fits, TrainModels.Model model) {
+        path = new CarPath(model.body());
+        acceleration = model.powerPerTick();
+        brakingRate = model.brakePerTick();
         this.fits = fits;
         this.ground = ground;
         this.rails = rails;
@@ -68,17 +88,19 @@ final class Drive {
     }
 
     private void extend() {
-        while (!end && blocks.size() < Math.min(LIMIT, position + length + AHEAD)) {
+        double horizon = headDistance(position) + Math.max(96, stoppingDistance() + length + 40);
+        if (blocks.size() >= LIMIT) { end = true; return; }
+        if (end || path.distance(blocks.size() - 1) >= horizon) return;
+        // Rebuild the smoothed end in small batches rather than once per appended rail.
+        do {
             Track.Pos current = blocks.get(blocks.size() - 1);
-            Track.Pos next = Track.onward(rails, blocks.get(blocks.size() - 2), current);
-            if (next == null) {
-                // An unloaded chunk is not the end of the line.
-                if (ground.loaded((current.x() + Integer.signum(current.x() - blocks.get(blocks.size() - 2).x())) >> 4,
-                        (current.z() + Integer.signum(current.z() - blocks.get(blocks.size() - 2).z())) >> 4)) end = true;
-                return;
-            }
+            end = true;
+            Track.Pos next = Track.onward(rails, blocks.get(blocks.size() - 2), current,
+                    (x, z) -> end = ground.loaded(x, z));
+            if (next == null) return;
+            end = false;
             add(next);
-        }
+        } while (blocks.size() < LIMIT && (blocks.size() % 8 != 0 || path.distance(blocks.size() - 1) < horizon));
         if (blocks.size() >= LIMIT) end = true;
     }
 
@@ -132,14 +154,16 @@ final class Drive {
         // Its far end is not read yet.
         if (last == blocks.size() - 1 && !end) return;
         int at = (int) Math.round((scanned + last) / 2.0 - (length - 1) / 2.0);
-        if (at >= position + speed * speed / (2 * ACCELERATION) && canStand(at)) target = at;
+        if (at + length > blocks.size() && !end) return;
+        if (at >= position && at + length <= blocks.size()
+                && headDistance(at) >= headDistance(position) + stoppingDistance() && canStand(at)) target = at;
         else scanned = last + 1;
     }
 
     /** Stops at the first place ahead the set can stand. False when none is in what is known of the line. */
     boolean stop() {
         if (reversing) return true;
-        for (int at = (int) Math.ceil(position + speed * speed / (2 * ACCELERATION)); at + length <= blocks.size(); at++) {
+        for (int at = (int) Math.ceil(path.place(headDistance(position) + stoppingDistance()) - length + 1); at + length <= blocks.size(); at++) {
             if (canStand(at)) {
                 target = at;
                 asked = true;
@@ -169,8 +193,9 @@ final class Drive {
      */
     State tick(double lever, double most) {
         if (reversing) {
-            speed = 0.1;
-            position = Math.max(target, position - speed);
+            speed = Math.min(0.1, speedLimit(most));
+            double next = headDistance(position) - speed;
+            position = next <= headDistance(target) ? target : path.place(next) - length + 1;
             if (position > target) return State.MOVING;
             speed = 0;
             reversing = false;
@@ -180,15 +205,17 @@ final class Drive {
         findStation();
         double limit = blocks.size() - length;
         double goal = target >= 0 ? target : limit;
-        double braking = Math.sqrt(2 * ACCELERATION * Math.max(0, goal - position));
-        double wanted = lever <= EMERGENCY ? speed + ACCELERATION * EMERGENCY
-                : !manual || asked ? speed + ACCELERATION
-                : speed + (lever > 0 ? ACCELERATION * lever / 2 : lever < 0 ? ACCELERATION * lever : -COASTING);
+        double head = headDistance(position), destination = headDistance(goal);
+        double braking = Math.sqrt(2 * brakingRate * Math.max(0, destination - head));
+        double wanted = lever <= EMERGENCY ? speed + brakingRate * EMERGENCY
+                : !manual || asked ? speed + acceleration
+                : speed + (lever > 0 ? acceleration * lever / 2 : lever < 0 ? brakingRate * lever : -COASTING);
         double before = speed;
+        double safe = path.safeSpeed(head, length, speedLimit(most), stoppingDistance() + 12, brakingRate);
         // Never faster than it can still stop at the goal from, and not so slow near it that it never gets there.
-        speed = Math.max(0, Math.min(Math.min(most, wanted), Math.max(0.02, braking)));
+        speed = Math.max(0, Math.min(Math.min(safe, wanted), Math.max(0.02, braking)));
         if (speed == 0 && position < goal) return before > 0 || lever < 0 ? State.STOPPED : State.MOVING;
-        position = Math.min(goal, position + speed);
+        if (position < goal) position = head + speed >= destination ? goal : path.place(head + speed) - length + 1;
         if (position < goal) return State.MOVING;
         speed = 0;
         if (target >= 0) return State.ARRIVED;

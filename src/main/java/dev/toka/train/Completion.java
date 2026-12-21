@@ -15,6 +15,7 @@ import java.util.Locale;
 final class Completion {
     private final Main plugin;
     private List<String> shown;
+    private List<String> shownModels;
 
     Completion(Main plugin) {
         this.plugin = plugin;
@@ -22,8 +23,10 @@ final class Completion {
 
     void refresh() {
         List<String> routes = plugin.routes().names();
-        if (routes.equals(shown) || !(plugin.getCommand("train") instanceof Command command)) return;
+        List<String> models = List.copyOf(plugin.models().entries().keySet());
+        if ((routes.equals(shown) && models.equals(shownModels)) || !(plugin.getCommand("train") instanceof Command command)) return;
         shown = List.copyOf(routes);
+        shownModels = models;
         var forms = new ArrayList<CommandParameter[]>();
         forms.add(new CommandParameter[]{word("action", "TokaTrainHelpPage", "help"), CommandParameter.newType("page", true, CommandParamType.INT)});
         forms.add(new CommandParameter[]{word("action", "TokaTrainBasic", "help", "admin", "list", "bind", "clear", "reload", "status")});
@@ -43,7 +46,9 @@ final class Completion {
                 CommandParameter.newType("seconds", CommandParamType.INT)});
         forms.add(new CommandParameter[]{record, word("step", "TokaTrainRecordEnd", "save", "cancel")});
         var car = word("action", "TokaTrainCar", "car");
-        forms.add(new CommandParameter[]{car, word("what", "TokaTrainCarPlace", "show", "place"), cars});
+        forms.add(new CommandParameter[]{car, word("what", "TokaTrainCarPlace", "place"), cars});
+        forms.add(new CommandParameter[]{car, word("what", "TokaTrainCarShow", "show"), cars,
+                optional("model", "TokaTrainModel", models.toArray(String[]::new))});
         forms.add(new CommandParameter[]{car, word("what", "TokaTrainCarDoors", "open"),
                 word("side", "TokaTrainCarSide", "left", "right", "both", "front", "rear")});
         forms.add(new CommandParameter[]{car, word("what", "TokaTrainCarDo", "start", "stop", "turn", "back", "close", "delete")});

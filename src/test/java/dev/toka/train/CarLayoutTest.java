@@ -51,6 +51,23 @@ public class CarLayoutTest {
         org.junit.Assert.assertNull(CarLayout.pick(spots, s -> false, true, 0, 0, 0));
     }
 
+    @Test public void longBodyDoorsAndSeatsAlignInEveryDirection() {
+        for (var direction : Track.Side.values()) {
+            var cells = CarLayout.cells(direction, 2, CarBody.LONG);
+            assertEquals(30 * 3 * 4, cells.size());
+            var doors = cells.stream().filter(c -> c.side() == 1 && c.y() == 1)
+                    .map(c -> c.x() * direction.dx + c.z() * direction.dz).sorted().toList();
+            assertEquals(java.util.List.of(3,4,10,11,18,19,25,26), doors);
+            var spots = CarLayout.spots(direction, 2, CarBody.LONG);
+            assertEquals(35, spots.size());
+            assertEquals(1, spots.stream().filter(CarLayout.Spot::driver).count());
+            for (var seat : spots) {
+                org.junit.Assert.assertFalse(doors.contains((int) seat.along()));
+                assertEquals(seat, CarLayout.pick(spots, s -> true, seat.driver(), seat.car(), seat.forward(), seat.right()));
+            }
+        }
+    }
+
     @Test public void rightOfNorthIsEast() {
         var door = CarLayout.cells(Track.Side.NORTH, 1).stream().filter(c -> c.side() == 1).findFirst().orElseThrow();
         assertEquals(1, door.x());

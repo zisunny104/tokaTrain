@@ -26,6 +26,23 @@ public class CarModel extends Entity implements CustomEntity {
     /** The folds over the place two cars meet. */
     static final int JOINT = 13;
     private static EntityDefinition definition;
+    private static final java.util.Map<String, EntityDefinition> types = new java.util.HashMap<>();
+    private EntityDefinition appearance;
+
+    static boolean register(String id) {
+        if (IDENTIFIER.equals(id)) return registered();
+        if (types.containsKey(id)) return true;
+        if (EntityManager.get().getDefinition(id) != null) return false;
+        try {
+            var type = EntityDefinition.builder().identifier(id).implementation(CarModel.class).build();
+            EntityManager.get().registerDefinition(type);
+            types.put(id, type);
+            return true;
+        } catch (IllegalStateException | IllegalArgumentException e) { return false; }
+    }
+
+    static boolean available(String id) { return IDENTIFIER.equals(id) ? registered() : types.containsKey(id); }
+    void appearance(String id) { appearance = types.get(id); }
 
     public CarModel(FullChunk chunk, CompoundTag nbt) {
         super(chunk, nbt);
@@ -56,20 +73,20 @@ public class CarModel extends Entity implements CustomEntity {
         setDataProperty(new IntEntityData(DATA_VARIANT, variant));
     }
 
-    /** Raises the end the model calls its front, or lowers it below 0, by whole degrees. */
-    void tip(double degrees) {
+    /** Local Bedrock X rotation in whole degrees. */
+    void tip(int degrees) {
         // 0 is what an entity that was never told has, so level is sent as 90.
-        setDataProperty(new IntEntityData(DATA_MARK_VARIANT, 90 + (int) Math.round(degrees)));
+        setDataProperty(new IntEntityData(DATA_MARK_VARIANT, 90 + degrees));
     }
 
     @Override
     public EntityDefinition getEntityDefinition() {
-        return definition;
+        return appearance == null ? definition : appearance;
     }
 
     @Override
     public int getNetworkId() {
-        return definition.getRuntimeId();
+        return getEntityDefinition().getRuntimeId();
     }
 
     @Override
