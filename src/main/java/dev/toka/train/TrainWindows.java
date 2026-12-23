@@ -53,6 +53,7 @@ final class TrainWindows implements Listener, AutoCloseable {
     void open(Player player) {
         menu(player, t("title"), "", List.of(button("overview", () -> overview(player)),
                 button("routes", () -> routes(player, 0)), button("fare", () -> fare(player)),
+                button("sets", () -> sets(player, 0)),
                 new Button("/train car show", "textures/items/minecart_normal", () -> models(player, 0)), button("close", () -> {})));
     }
     private void models(Player player, int requested) {
@@ -66,7 +67,7 @@ final class TrainWindows implements Listener, AutoCloseable {
             String label = model.name() + " · " + model.id() + "\n" + speed + " km/h";
             buttons.add(new Button(label, "textures/items/minecart_normal", () -> {
                 if (!snapshot.equals(plugin.models())) { player.sendMessage(t("changed")); return; }
-                int max = plugin.trains().maxCars();
+                int max = model.maxCars(plugin.trains().maxCars());
                 var form = new FormWindowCustom(model.name());
                 form.addElement(new ElementInput(t("cars"), "1–" + max, "1"));
                 show(player, form, event -> {
@@ -74,7 +75,7 @@ final class TrainWindows implements Listener, AutoCloseable {
                     if (!snapshot.equals(plugin.models())) { player.sendMessage(t("changed")); return; }
                     try {
                         int count = Integer.parseInt(input(response, 0));
-                        if (count < 1 || count > plugin.trains().maxCars()) throw new IllegalArgumentException();
+                        if (count < 1 || count > max) throw new IllegalArgumentException();
                         dispatch(player, "train car show " + count + " " + model.id());
                     } catch (IllegalArgumentException invalid) { player.sendMessage(t("invalid")); }
                 });
@@ -137,6 +138,34 @@ final class TrainWindows implements Listener, AutoCloseable {
                 detail(player,name,page);
             } catch (IllegalArgumentException failure) { player.sendMessage(t("invalid")); schedule(player,name,expected,page); }
         });
+    }
+    private void sets(Player player, int requested) {
+        if (!allowed(player)) return;
+        var numbers = plugin.sets().numbers();
+        int pages = Math.max(1, (numbers.size() + 7) / 8), page = Math.max(0, Math.min(requested, pages - 1));
+        var buttons = new ArrayList<Button>();
+        buttons.add(button("back", () -> open(player)));
+        for (int n : numbers.subList(page * 8, Math.min(numbers.size(), (page + 1) * 8)))
+            buttons.add(new Button(line(n), "textures/items/minecart_normal", () -> set(player, n)));
+        if (page > 0) buttons.add(button("previous", () -> sets(player, page - 1)));
+        if (page + 1 < pages) buttons.add(button("next", () -> sets(player, page + 1)));
+        menu(player, t("sets") + " " + (page + 1) + "/" + pages, numbers.isEmpty() ? plugin.text("car.noSets") : "", buttons);
+    }
+    private String line(int n) {
+        var set = plugin.sets().numbered(n).summary();
+        return plugin.text("set.line", n, set.model(), set.cars(), set.world(), set.x(), set.y(), set.z(), set.state());
+    }
+    private void set(Player player, int n) {
+        if (!allowed(player)) return;
+        if (plugin.sets().numbered(n) == null) { player.sendMessage(t("changed")); sets(player, 0); return; }
+        var buttons = new ArrayList<Button>();
+        for (String[] action : new String[][]{{"setOpenLeft", "open left"}, {"setOpenRight", "open right"}, {"setClose", "close"},
+                {"setStart", "start"}, {"setStop", "stop"}, {"setTurn", "turn"}, {"setBack", "back"}})
+            buttons.add(button(action[0], () -> { dispatch(player, "train car " + action[1] + " " + n); set(player, n); }));
+        buttons.add(button("setRemove", () -> confirm(player, t("setRemoveAsk", n),
+                () -> { dispatch(player, "train car delete " + n); sets(player, 0); }, () -> set(player, n))));
+        buttons.add(button("back", () -> sets(player, 0)));
+        menu(player, t("sets") + " #" + n, line(n), buttons);
     }
     private void rename(Player player, String name, Routes.Route expected, int page) {
         var window = new FormWindowCustom(t("rename")); window.addElement(new ElementInput(t("name"), name, name));

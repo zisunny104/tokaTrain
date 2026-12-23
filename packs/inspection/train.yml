@@ -1,0 +1,11 @@
+name: 道岔搗固車
+entity: toka:inspection
+body: standard
+max-speed: 80
+acceleration: 1.6
+braking: 1.6
+pantograph: false
+id: inspection
+uuid: 6859f79e-e86f-44e7-bc93-8b47f860241e
+version: 1.0.0
+format: 1

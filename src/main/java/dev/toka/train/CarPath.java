@@ -73,8 +73,8 @@ final class CarPath {
         }
     }
 
-    private static final double MIN_CURVE_SPEED = 0.30;
-    private static final double LATERAL_ACCELERATION = 0.018;
+    private static final double MIN_CURVE_SPEED = 0.39;
+    private static final double LATERAL_ACCELERATION = 0.03;
     private final List<Double> limits = new ArrayList<>();
     private final List<Line.Point> filtered = new ArrayList<>();
     private final List<Line.Point> points = new ArrayList<>();

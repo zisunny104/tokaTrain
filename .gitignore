@@ -2,6 +2,7 @@
 /target/
 /out/
 /output/
+/packs/inspection/resource_pack/
 *.class
 
 # Downloaded build tools and isolated test servers

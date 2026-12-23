@@ -25,6 +25,7 @@ public final class Main extends PluginBase {
         }
     }
     int carSets() { return cars == null ? 0 : cars.count(); }
+    Cars sets() { return cars; }
     private Signs signs;
     private Recorder recorder;
     private Cars cars;
@@ -34,6 +35,8 @@ public final class Main extends PluginBase {
     @Override
     public void onLoad() {
         saveDefaultConfig();
+        try { PackInstaller.startup(getDataFolder().toPath(), getLogger()::warning); }
+        catch (java.io.IOException e) { getLogger().warning(e.getMessage()); }
         loadModels();
         try {
             TrainPacks.extract(getDataFolder().toPath(), getFile());
@@ -245,6 +248,19 @@ public final class Main extends PluginBase {
         json.put("time", java.time.Instant.now().toString());
         json.put("routes", routes.names().size());
         json.put("running", trains.count());
+        var sets = new java.util.ArrayList<java.util.Map<String, Object>>();
+        for (int n : cars == null ? java.util.List.<Integer>of() : cars.numbers()) {
+            var set = cars.numbered(n).summary();
+            var one = new java.util.LinkedHashMap<String, Object>();
+            one.put("number", n);
+            one.put("model", set.model());
+            one.put("cars", set.cars());
+            one.put("world", set.world());
+            one.put("position", java.util.List.of(set.x(), set.y(), set.z()));
+            one.put("state", set.state());
+            sets.add(one);
+        }
+        json.put("sets", sets);
         var timetable = new java.util.LinkedHashMap<String, Object>();
         for (String name : routes.names()) {
             var route = routes.get(name);
@@ -263,9 +279,26 @@ public final class Main extends PluginBase {
     private void car(CommandSender sender, String[] args) {
         StandingCar.Result result;
         String action = args[1].toLowerCase(Locale.ROOT);
-        StandingCar car = cars.near(sender);
-        if (car == null && !action.equals("place") && !action.equals("show")) {
-            tell(sender, "car.NONE");
+        if (action.equals("list")) {
+            if (args.length != 2) tell(sender, "cmd.usage");
+            else listCars(sender);
+            return;
+        }
+        boolean making = action.equals("place") || action.equals("show");
+        // The number of a set comes last: after the side for "open", else right after the action.
+        int at = action.equals("open") ? 3 : 2;
+        boolean named = !making && args.length > at;
+        if (!making && args.length > at + 1) {
+            tell(sender, "cmd.usage");
+            return;
+        }
+        StandingCar car = named ? cars.numbered(Integer.parseInt(args[at])) : making ? null : cars.near(sender);
+        if (car == null && !making) {
+            tell(sender, named ? "car.noSet" : "car.NONE");
+            return;
+        }
+        if (named && !car.load()) {
+            tell(sender, "car.NOT_LOADED");
             return;
         }
         switch (action) {
@@ -283,6 +316,12 @@ public final class Main extends PluginBase {
                 String model = args.length > 3 ? args[3].toLowerCase(Locale.ROOT) : models.defaultId();
                 if (args.length > (shell ? 4 : 3) || !models.entries().containsKey(model)) {
                     tell(sender, "cmd.usage");
+                    return;
+                }
+                // A set of plain cars has no model, so only the shown ones have a model's own limit.
+                int most = models.entries().get(model).maxCars(trains.maxCars());
+                if (shell && length > most) {
+                    tell(sender, "car.modelMax", models.entries().get(model).name(), most);
                     return;
                 }
                 result = cars.place(player, length, shell, model);
@@ -313,7 +352,18 @@ public final class Main extends PluginBase {
                 return;
             }
         }
-        tell(sender, "car." + result.name());
+        // By number or from the console there is nothing to see, so it is said.
+        if (result == StandingCar.Result.OK && (named || !(sender instanceof Player))) tell(sender, "car.done");
+        else tell(sender, "car." + result.name());
+    }
+
+    private void listCars(CommandSender sender) {
+        var numbers = cars.numbers();
+        if (numbers.isEmpty()) tell(sender, "car.noSets");
+        for (int n : numbers) {
+            var set = cars.numbered(n).summary();
+            tell(sender, "set.line", n, set.model(), set.cars(), set.world(), set.x(), set.y(), set.z(), set.state());
+        }
     }
 
     private void bind(CommandSender sender) {

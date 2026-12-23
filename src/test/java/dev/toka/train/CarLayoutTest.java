@@ -16,6 +16,12 @@ public class CarLayoutTest {
         }
     }
 
+    @Test public void serviceBodyHasOneBlockDoors() {
+        var cells = CarLayout.cells(Track.Side.SOUTH, 1, CarBody.SERVICE);
+        assertEquals(java.util.List.of(3, 9), cells.stream().filter(c -> c.side() == 1 && c.y() == 1)
+                .map(CarLayout.Cell::z).sorted().toList());
+    }
+
     @Test public void onlyTheOuterEndsOfASetAreShut() {
         var cells = CarLayout.cells(Track.Side.SOUTH, 3);
         var shut = cells.stream().filter(c -> c.x() == 0 && c.y() == 2 && c.id() != 0).map(CarLayout.Cell::z).sorted().toList();

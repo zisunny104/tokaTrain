@@ -10,6 +10,23 @@ import java.util.Map;
 import org.junit.Test;
 
 public class DriveTest {
+    @Test public void equipmentCapsBothManualAndAutomaticTravel() {
+        south(0,900);
+        for (String key : new String[]{"lift","bow","sensor"}) {
+            var state = new Equipment.State();
+            assertTrue(state.change(key,false));
+            for (boolean manual : new boolean[]{true,false}) {
+                Drive d = drive();
+                d.manual = manual;
+                for (int i=0;i<250;i++) {
+                    d.tick(2,state.limit()/72.0);
+                    assertTrue(d.speed*72 <= state.limit()+1e-8);
+                }
+                assertEquals(key.equals("lift") ? 5 : 40,d.speed*72,1e-6);
+            }
+        }
+    }
+
     private static final int LENGTH = 13;
     private final Map<Track.Pos, Integer> world = new HashMap<>();
     private final Track.Rails rails = (x, y, z) -> world.getOrDefault(new Track.Pos(x, y, z), -1);

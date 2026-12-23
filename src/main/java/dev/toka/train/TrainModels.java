@@ -12,15 +12,17 @@ import org.yaml.snakeyaml.constructor.SafeConstructor;
 record TrainModels(int maximum, String defaultId, Map<String, Model> entries) {
     record Model(String id, String name, double speed, double acceleration, double braking,
                  CarBody body, Boolean pantograph, Boolean clickDoors, Integer doorSeconds, Double seatHeight,
-                 String entity, Set<Integer> rows) {
+                 String entity, Set<Integer> rows, PackInstaller.Identity identity, Equipment controls, Integer carCap) {
         boolean availableRow(int row) { return rows == null || rows.contains(row); }
         Model(String id, String name, double speed, double acceleration, double braking) {
-            this(id, name, speed, acceleration, braking, CarBody.STANDARD, null, null, null, null, "toka:car", null);
+            this(id, name, speed, acceleration, braking, CarBody.STANDARD, null, null, null, null, "toka:car", null, PackInstaller.identity(id, Map.of()), Equipment.DEFAULT, null);
         }
 
         Model withBody(CarBody fixed) {
-            return new Model(id, name, speed, acceleration, braking, fixed, pantograph, clickDoors, doorSeconds, seatHeight, entity, rows);
+            return new Model(id, name, speed, acceleration, braking, fixed, pantograph, clickDoors, doorSeconds, seatHeight, entity, rows, identity, controls, carCap);
         }
+        /** The most cars of this model in one set, never more than the server allows. */
+        int maxCars(int server) { return carCap == null ? server : Math.min(server, carCap); }
         double powerPerTick() { return acceleration / 400; }
         double brakePerTick() { return braking / 400; }
     }
@@ -31,7 +33,7 @@ record TrainModels(int maximum, String defaultId, Map<String, Model> entries) {
     double limit(Model model) { return Math.min(maximum, model.speed()) / 72; }
     Model resolve(String id) { return entries.getOrDefault(id, entries.get(defaultId)); }
 
-    private static Map<?, ?> parse(String source) {
+    static Map<?, ?> parse(String source) {
         var options = new LoaderOptions();
         options.setAllowDuplicateKeys(false);
         Object data = new Yaml(new SafeConstructor(options)).load(source);
@@ -52,7 +54,7 @@ record TrainModels(int maximum, String defaultId, Map<String, Model> entries) {
         throw new IllegalArgumentException("Invalid " + key);
     }
 
-    private static Model read(Path file) throws IOException {
+    static Model read(Path file) throws IOException {
         Path directory = file.getParent();
         String id = directory.getFileName().toString();
         if (!id.matches("[a-z][a-z0-9_-]{0,31}")) throw new IllegalArgumentException("Invalid model ID");
@@ -84,10 +86,11 @@ record TrainModels(int maximum, String defaultId, Map<String, Model> entries) {
         }
         Integer seconds = data.containsKey("door-seconds") ? Integer.valueOf(String.valueOf(data.get("door-seconds"))) : null;
         if (seconds != null && (seconds < 0 || seconds > 3600)) throw new IllegalArgumentException("Invalid door-seconds");
+        Integer carCap = data.containsKey("max-cars") ? (int) number(data, "max-cars", 1, 16) : null;
         return new Model(id, name, number(data, "max-speed", 1, 500),
                 number(data, "acceleration", 0.2, 5), number(data, "braking", 0.2, 5), body,
                 flag(data, "pantograph"), flag(data, "click-doors"), seconds,
-                data.containsKey("seat-height") ? number(data, "seat-height", 1, 2) : null, entity, rows);
+                data.containsKey("seat-height") ? number(data, "seat-height", 1, 2) : null, entity, rows, PackInstaller.identity(id, data), Equipment.read(data), carCap);
     }
 
     static TrainModels load(Path folder, Consumer<String> warn) throws IOException {
@@ -104,9 +107,12 @@ record TrainModels(int maximum, String defaultId, Map<String, Model> entries) {
                 .stripTrailingZeros().toPlainString());
         var models = new TreeMap<String, Model>();
         try (var files = Files.newDirectoryStream(directory, Files::isDirectory)) {
-            for (Path path : files) {
+            var seen = new HashSet<UUID>();
+            for (Path path : java.util.stream.StreamSupport.stream(files.spliterator(), false)
+                    .sorted(Comparator.comparing(p -> p.endsWith("standard") ? "" : p.toString())).toList()) {
                 try {
                     var model = read(path.resolve("train.yml"));
+                    if (!seen.add(model.identity().uuid())) throw new IllegalArgumentException("Duplicate pack UUID");
                     models.put(model.id(), model);
                 } catch (IOException | RuntimeException invalid) {
                     warn.accept(path.getFileName() + ": " + invalid.getMessage());

@@ -24,7 +24,7 @@ import java.util.Set;
  * driver cannot use, drop or move items, since the real one under the picture would be the one acted on.
  */
 final class DriverHotbar implements Listener {
-    /** Slots 1 to 9 in order; each always means the same. */
+    /** Default slot actions. */
     private static final String[] NAMES = {"park", "brake", "neutral", "power", "left", "right", "desk", "turn", "emergency"};
     private static final int[][] ITEMS = {{ItemID.CLOCK, 0}, {35, 4}, {35, 0}, {35, 5}, {ItemID.WOODEN_DOOR, 0}, {ItemID.SPRUCE_DOOR, 0},
             {ItemID.COMPASS, 0}, {ItemID.ARROW, 0}, {152, 0}};
@@ -45,8 +45,22 @@ final class DriverHotbar implements Listener {
         if (!plugin.getConfig().getBoolean("driver-hotbar-items", true) || !drives(player)) return;
         shown.add(player);
         for (int slot = 0; slot < NAMES.length; slot++) {
-            Item item = Item.get(ITEMS[slot][0], ITEMS[slot][1], 1);
-            item.setCustomName(plugin.text("slot." + NAMES[slot]));
+            String key = ((CarSeat)player.riding).car.shortcut(slot);
+            if (key == null) key = NAMES[slot];
+            int icon = switch(key) {
+                case "sensor" -> 66;
+                case "bow" -> 76;
+                case "lift" -> 33;
+                case "boom" -> 69;
+                case "lights" -> 89;
+                case "beacon" -> 138;
+                case "reset" -> 77;
+                case "left" -> ItemID.WOODEN_DOOR;
+                case "right" -> ItemID.SPRUCE_DOOR;
+                default -> ITEMS[slot][0];
+            };
+            Item item = Item.get(icon, ITEMS[slot][1], 1);
+            item.setCustomName(plugin.text("slot." + key));
             var packet = new InventorySlotPacket();
             packet.inventoryId = ContainerIds.INVENTORY;
             packet.slot = slot;

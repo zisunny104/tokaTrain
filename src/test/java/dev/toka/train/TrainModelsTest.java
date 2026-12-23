@@ -88,6 +88,15 @@ public class TrainModelsTest {
         assertEquals(saved, TrainModels.load(dir, Assert::fail).resolve("standard"));
     }
 
+    @Test public void modelCarCapNeverRaisesTheServers() throws Exception {
+        assertEquals(8, TrainModels.STANDARD.maxCars(8));
+        Path spec = folder.newFolder("work").toPath().resolve("train.yml");
+        Files.writeString(spec, "id: work\nname: Work\nmax-speed: 80\nacceleration: 1.6\nbraking: 1.6\nmax-cars: 2\n");
+        var capped = TrainModels.read(spec);
+        assertEquals(2, capped.maxCars(8));
+        assertEquals(1, capped.maxCars(1));
+    }
+
     @Test public void weakBrakesCanStopFromEighty() {
         var model = new TrainModels.Model("slow", "Slow", 80, 1, 0.2);
         var straight = new ArrayList<Track.Pos>();

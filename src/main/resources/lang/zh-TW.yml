@@ -15,7 +15,9 @@ help:
     - "§e/train run <路線> [節數] §7- §b立刻發車"
     - "§e/train schedule <路線> <秒|off> [節數] §7- §b定時發車"
     - "§e/train delete <路線> §7- §b刪除路線"
+    - "§e/train car list §7- §b列出車組與編號"
     - "§e/train car place [n]|open left|right|both|front|rear|start|stop|turn|back|close|delete §7- §b試做車廂（面向車身方向；place 後可加節數）"
+    - "§7車組操作可在最後加編號（主控台可用）；不加編號只找身邊 16 格內的車組"
     - "§e/train car show [節數] §7- §b實體外觀的車廂（可走進去，開關門與收掉同上）"
     - "§e/train build start §7- §b站在平直軌道上、面向延伸方向開始（照腳下斷面鋪）"
     - "§e/train build straight [格] §7- §b直行（只有您看得到預覽）"
@@ -168,6 +170,7 @@ why:
   noRoom: "車身範圍有方塊"
   notLoaded: "區塊未載入"
 halt:
+  brakedService: "§e已停車（尚未停靠）。第 4 格續行，第 1 格停靠。"
   braked: "§e已停車（尚未停靠，車門不開）。第 4 格續行，第 1 格停靠。"
   end: "§e前方軌道到底（${0} ${1} ${2}）。若是岔道，扳好後用第 4 格續行。"
   noDriver: "§e駕駛已離開，列車停在原地。"
@@ -175,6 +178,8 @@ halt:
   noRoom: "§c車廂範圍內有方塊，無法停靠。請清空寬 3 的空間（鐵軌以上高 3 格）。"
   notLoaded: "§c車廂所在區塊未載入。"
 desk:
+  stoppedService: "暫停中。續行：第 4 格加速。停靠：第 1 格。"
+  equipmentKeys: "§f快捷欄：\n§61§r 停靠\n§e2§r 煞車　§f3§r 惰行（N）　§a4§r 加速（發車）\n§b5§r ${0}§r　§b6§r ${1}§r\n§d7§r 駕駛台　§d8§r 換端　§c9§r 緊急制動"
   stopped: "暫停中（車門不開）。可潛行起身，右鍵車下的軌道或地面再上車。\n續行：第 4 格加速。要開門：停靠。"
   keys: "§f快捷欄：\n§61§r 停靠\n§e2§r 煞車　§f3§r 惰行（N）　§a4§r 加速（發車）\n§b5§r 左車門　§b6§r 右車門\n§d7§r 駕駛台　§d8§r 換端　§c9§r 緊急制動"
   emergency: "緊急制動"
@@ -194,7 +199,21 @@ desk:
   both: "兩側都開"
   close: "關閉車門"
   seated: "§a已就駕駛座。第 4 格加速即發車，停車時潛行起身。\n§a快捷欄：1 停靠、2 煞車、3 惰行（N）、4 加速、5 左車門、6 右車門、7 駕駛台、8 換端、9 緊急制動。"
+set:
+  line: "#${0} ${1} ${2} 節 · ${3} ${4} ${5} ${6} · ${7}"
+  plain: "一般車廂"
+  parked: "停放"
+  parkedOpen: "停放，車門開啟"
+  running: "行駛中"
+  halted: "線上臨停"
 car:
+  done: "§a已完成。"
+  noSet: "§c沒有這個編號的車組，用 /train car list 查看。"
+  noSets: "§7目前沒有車組。"
+  driverDoors: "§e車門由駕駛控制中。"
+  modelMax: "§c${0}最多 ${1} 節。"
+  BOOM: "請先收合吊臂"
+  NO_DOORS: "此車型沒有車門"
   FULL: "§c車組數量已達上限（config.yml 的 max-car-sets）。"
   NO_BACK: "§c後方找不到可停靠處。"
   emergency: "§c緊急制動！快捷欄切回第 3 格（N）解除。"
@@ -224,7 +243,25 @@ car:
   NOT_LOADED: "§c車廂所在區塊未載入。"
   NO_ENTITY: "§c實體尚未註冊，需要重啟伺服器。"
   SHORT_STATION: "§e已放置，車站比列車短（每節 13 格），超出的部分在站外。"
+equipment:
+  changed: "${0}"
+  'off': "關閉"
+  'on': "開啟"
+  'low': "低位"
+  'high': "高位"
+  'up': "展開"
+  'left': "向左"
+  'right': "向右"
+  'parked': "已停靠"
+  'seated': "第 7 格開啟駕駛台"
 slot:
+  sensor: "軌道檢測器"
+  bow: "檢測弓"
+  lift: "升降平台"
+  boom: "吊臂"
+  lights: "工作燈"
+  beacon: "警示燈"
+  reset: "全部收合"
   emergency: "§c緊急制動"
   brake: "§e煞車"
   neutral: "§f惰行（N）"
@@ -250,6 +287,16 @@ entry:
 management:
   title: 列車管理
   overview: 總覽
+  sets: 車組管理
+  setOpenLeft: 開左門
+  setOpenRight: 開右門
+  setClose: 關門
+  setStart: 發車
+  setStop: 停靠
+  setTurn: 換端
+  setBack: 退回
+  setRemove: 收回車組
+  setRemoveAsk: "收回車組 #${0}？"
   routes: 路線管理
   fare: 票價設定
   back: 返回

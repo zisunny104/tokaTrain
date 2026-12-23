@@ -358,12 +358,13 @@ def preview(path):
     image.save(path)
 
 
-pack()
-if '--preview' in sys.argv:
-    # one car with the left doors open and the cover on its front
-    car(open_left=True)
-    whole = list(cubes)
-    cover()
-    cubes.extend(whole)
-    preview(sys.argv[sys.argv.index('--preview') + 1])
-print(len(GEOMETRIES), 'geometries')
+if __name__ == '__main__':
+    pack()
+    if '--preview' in sys.argv:
+        # one car with the left doors open and the cover on its front
+        car(open_left=True)
+        whole = list(cubes)
+        cover()
+        cubes.extend(whole)
+        preview(sys.argv[sys.argv.index('--preview') + 1])
+    print(len(GEOMETRIES), 'geometries')

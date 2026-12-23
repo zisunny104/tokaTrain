@@ -11,7 +11,8 @@ import java.util.List;
 
 /**
  * Every set of cars there is. Each is kept in its own file, car.yml and then car-2.yml and on, and listens for itself.
- * A command is for the set the sender is in, or else the nearest one.
+ * A command names a set by its number, which is that of its file; without one it is for the set the sender is in, or
+ * else the nearest one close by.
  */
 final class Cars {
     private final Main plugin;
@@ -63,10 +64,26 @@ final class Cars {
         return StandingCar.Result.FULL;
     }
 
-    /** The set meant by a command, or null: the console can only mean one when there is just one. */
+    /** How far, in blocks, a set may be to be meant without its number. */
+    private static final double REACH = 16;
+
+    /** The numbers in use, smallest first. */
+    List<Integer> numbers() {
+        var numbers = new ArrayList<Integer>();
+        for (int n = 1; n <= most(); n++)
+            if (files.contains(file(n))) numbers.add(n);
+        return numbers;
+    }
+
+    StandingCar numbered(int n) {
+        int at = n < 1 ? -1 : files.indexOf(file(n));
+        return at < 0 ? null : sets.get(at);
+    }
+
+    /** The set meant by a command without a number, or null: the console can only mean one when there is just one. */
     StandingCar near(CommandSender sender) {
         if (!(sender instanceof Player player)) return sets.size() == 1 ? sets.get(0) : null;
-        return sets.stream().filter(set -> set.distance(player) < Double.MAX_VALUE)
+        return sets.stream().filter(set -> set.distance(player) <= REACH * REACH)
                 .min(Comparator.comparingDouble(set -> set.distance(player))).orElse(null);
     }
 
