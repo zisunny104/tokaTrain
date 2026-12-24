@@ -354,7 +354,6 @@ entry:
   cartPage: "第 ${0}/${1} 頁 · /cart help <頁碼>"
   description: '可放置、駕駛與併結的列車。'
   help: '/train help 查看指令說明'
-  playerOnly: '只能在遊戲內使用。'
   page: '第 ${0}/${1} 頁 · /train help <頁碼>'
   admin: '/train admin 開啟列車管理視窗'
 
@@ -412,3 +411,6 @@ place:
   "siding": "側線"
   "depot": "車庫"
   "yard": "車場"
+callSign:
+  name: "礦車"
+  guide: "點礦車牌呼叫列車，上車時扣車資，潛行下車。\n建立：第一行寫 cart，第二行寫節數，例如 3。\n第三行可寫開往方向（N、S、E、W），第四行可寫錄好的路線名稱，都可留空。\n停靠在最近的鐵軌；要指定位置，站在鐵軌上輸入 /cart bind 再點告示牌。"

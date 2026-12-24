@@ -162,7 +162,8 @@ final class TurnoutControl implements Listener {
             else {
                 State state = look(wanted);
                 Track.Pos old = wanted.sign();
-                bound(player, wanted.withSign(sign, state == null ? wanted.powered() : state.powered()),
+                // The sign it already has keeps the direction it was bound with.
+                bound(player, wanted.withSign(sign, state == null || sign.equals(old) ? wanted.powered() : state.powered()),
                         new Binding(binding.number(), binding.until(), false, binding.lever()), "switch.signBound");
                 // The sign it had before is on its own again.
                 if (old != null && !old.equals(sign)) draw(world, old);
@@ -307,6 +308,6 @@ final class TurnoutControl implements Listener {
         if (sign == null || state == null) return "#" + t.number();
         String toward = sign.toward(t.thrown(state.powered()));
         // The sign may say it already.
-        return plugin.text("switch.aheadOne", t.number(), toward.startsWith("往") ? toward.substring(1) : toward);
+        return plugin.text("switch.aheadOne", t.number(), toward.startsWith("往") ? toward.substring(1) : toward.startsWith("to ") ? toward.substring(3) : toward);
     }
 }

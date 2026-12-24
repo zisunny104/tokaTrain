@@ -352,9 +352,8 @@ entry:
   cartDescription: "Minecart trains called by signs and run on timetables."
   cartHelp: "/cart help View commands"
   cartPage: "Page ${0}/${1} · /cart help <page>"
-  description: 'Minecart trains, sign calls and scheduled routes.'
+  description: 'Trains that are placed, driven and coupled.'
   help: '/train help View commands'
-  playerOnly: 'This command is only available in game.'
   page: 'Page ${0}/${1} · /train help <page>'
   admin: '/train admin Open train administration'
 
@@ -412,3 +411,6 @@ place:
   "siding": "siding"
   "depot": "depot"
   "yard": "yard"
+callSign:
+  name: "Minecart"
+  guide: "Click a minecart sign to call a train; the fare is taken when boarding, sneak to get off.\nLine 1 cart, line 2 the number of cars, e.g. 3.\nLine 3 may give the direction (N, S, E, W), line 4 a recorded route; both may be empty.\nThe train stops at the nearest rail; to pick the spot, stand on the rail, type /cart bind and click the sign."

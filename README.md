@@ -183,7 +183,7 @@ seat-height: 1.5
 | `/cart run <路線> [節數]`、`schedule <路線> <秒\|off> [節數]` | 發車、定時發車 | `tokatrain.admin` |
 | `/cart info`、`rename`、`delete`、`status`、`clear` | 路線管理與狀態 | `tokatrain.admin` |
 
-建立呼叫告示牌需要 `tokaSigns.type.51`；道岔告示牌的權限是 `tokaSigns.type.<ID>`（預設只有 OP，ID 見 tokaSigns 的 `types.yml`）。遊戲內教學在 `/sign guide`。
+建立呼叫告示牌需要 `tokaSigns.type.cart`；道岔告示牌需要 `tokaSigns.type.train`（預設只有 OP）。遊戲內教學在 `/sign guide`。
 
 Tab 會補全子指令、車型與路線名稱。
 
@@ -299,7 +299,8 @@ Copyright © zisunny104 與貢獻者。
 | 總覽 | 版本、路線數、行駛中的礦車列車及車組數量 |
 | 路線管理 | 每頁八條路線；查看內容、立即發車、設定排程、重新命名與確認刪除 |
 | 票價設定 | 設定礦車列車上車票價與貨幣代碼，確認後儲存 |
-| `/train place` | 選擇車型及節數，放置展示車廂 |
+| 車組管理 | 對車組開關門、發車、停靠、換端、退回、併結、解編與收回 |
+| 放置列車 | 選擇車型及節數，放置車組 |
 
 排程間隔為 0 或 10 至 86400 秒，0 停用排程；車廂節數受 `max-cars` 限制。視窗送出時重新檢查管理權限與路線內容。
 
