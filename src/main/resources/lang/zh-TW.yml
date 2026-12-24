@@ -16,7 +16,7 @@ help:
     - "§e/train schedule <路線> <秒|off> [節數] §7- §b定時發車"
     - "§e/train delete <路線> §7- §b刪除路線"
     - "§e/train car list §7- §b列出車組與編號"
-    - "§e/train car place [n]|open left|right|both|front|rear|start|stop|turn|back|close|delete §7- §b試做車廂（面向車身方向；place 後可加節數）"
+    - "§e/train car place [n]|open left|right|both|front|rear|start|stop|turn|back|close|couple|uncouple|delete §7- §b試做車廂（面向車身方向；place 後可加節數）"
     - "§7車組操作可在最後加編號（主控台可用）；不加編號只找身邊 16 格內的車組"
     - "§e/train car show [節數] §7- §b實體外觀的車廂（可走進去，開關門與收掉同上）"
     - "§e/train build start §7- §b站在平直軌道上、面向延伸方向開始（照腳下斷面鋪）"
@@ -179,6 +179,8 @@ halt:
   noRoom: "§c車廂範圍內有方塊，無法停靠。請清空寬 3 的空間（鐵軌以上高 3 格）。"
   notLoaded: "§c車廂所在區塊未載入。"
 desk:
+  couple: "併結"
+  uncouple: "解編"
   stoppedService: "暫停中。續行：第 4 格加速。停靠：第 1 格。"
   equipmentKeys: "§f快捷欄：\n§61§r 停靠\n§e2§r 煞車　§f3§r 惰行（N）　§a4§r 加速（發車）\n§b5§r ${0}§r　§b6§r ${1}§r\n§d7§r 駕駛台　§d8§r 換端　§c9§r 緊急制動"
   equipmentKeysTwin: "§f快捷欄：\n§61§r 停靠\n§e2§r 煞車　§f3§r 惰行（N）　§a4§r 加速（發車）\n§b5§r ${0}§r　§b6§r ${1}§r\n§d7§r 駕駛台　§c9§r 緊急制動"
@@ -211,6 +213,12 @@ set:
   running: "行駛中"
   halted: "線上臨停"
 car:
+  COUPLED: "§a已併結。"
+  UNCOUPLED: "§a已解編。"
+  NOT_ADJACENT: "§c旁邊沒有可併結的車組（需在同一直線、車端相鄰）。"
+  MIXED_LENGTH: "§c車身長度不同，無法併結。"
+  TOO_MANY: "§c併結後超過節數上限。"
+  NOT_COUPLED: "§e這組車沒有併結。"
   cabLocked: "§e有人在駕駛，駕駛室已上鎖。"
   driverTaken: "§e已經有人在駕駛了。"
   walkOver: "§e到另一端的駕駛座坐下就能換端。"
@@ -302,6 +310,8 @@ management:
   setStop: 停靠
   setTurn: 換端
   setBack: 退回
+  setCouple: 併結
+  setUncouple: 解編
   setRemove: 收回車組
   setRemoveAsk: "收回車組 #${0}？"
   routes: 路線管理

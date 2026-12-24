@@ -329,6 +329,8 @@ public final class Main extends PluginBase {
             case "remove", "delete" -> result = cars.remove(car);
             case "close" -> result = car.doors(0, false);
             case "start" -> result = car.depart();
+            case "couple" -> result = cars.couple(car);
+            case "uncouple" -> result = car.uncouple();
             case "turn" -> result = car.turn();
             case "back" -> result = car.back();
             case "stop" -> result = car.park();

@@ -52,7 +52,7 @@ final class Completion {
         var number = CommandParameter.newType("number", true, CommandParamType.INT);
         forms.add(new CommandParameter[]{car, word("what", "TokaTrainCarDoors", "open"),
                 word("side", "TokaTrainCarSide", "left", "right", "both", "front", "rear"), number});
-        forms.add(new CommandParameter[]{car, word("what", "TokaTrainCarDo", "start", "stop", "turn", "back", "close", "delete"), number});
+        forms.add(new CommandParameter[]{car, word("what", "TokaTrainCarDo", "start", "stop", "turn", "back", "close", "couple", "uncouple", "delete"), number});
         forms.add(new CommandParameter[]{car, word("what", "TokaTrainCarList", "list")});
         var build = word("action", "TokaTrainBuild", "build");
         forms.add(new CommandParameter[]{build, word("step", "TokaTrainBuildStep", "straight", "up", "down", "station"),

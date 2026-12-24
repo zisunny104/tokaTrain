@@ -160,7 +160,8 @@ final class TrainWindows implements Listener, AutoCloseable {
         if (plugin.sets().numbered(n) == null) { player.sendMessage(t("changed")); sets(player, 0); return; }
         var buttons = new ArrayList<Button>();
         for (String[] action : new String[][]{{"setOpenLeft", "open left"}, {"setOpenRight", "open right"}, {"setClose", "close"},
-                {"setStart", "start"}, {"setStop", "stop"}, {"setTurn", "turn"}, {"setBack", "back"}})
+                {"setStart", "start"}, {"setStop", "stop"}, {"setTurn", "turn"}, {"setBack", "back"},
+                {"setCouple", "couple"}, {"setUncouple", "uncouple"}})
             buttons.add(button(action[0], () -> { dispatch(player, "train car " + action[1] + " " + n); set(player, n); }));
         buttons.add(button("setRemove", () -> confirm(player, t("setRemoveAsk", n),
                 () -> { dispatch(player, "train car delete " + n); sets(player, 0); }, () -> set(player, n))));

@@ -16,7 +16,7 @@ help:
     - "§e/train schedule <route> <seconds|off> [cars] §7- §bTimetable"
     - "§e/train delete <route> §7- §bDelete a route"
     - "§e/train car list §7- §blist car sets and their numbers"
-    - "§e/train car place [n]|open left|right|both|front|rear|start|stop|turn|back|close|delete §7- §bTrial cars (face along the rail; place [cars])"
+    - "§e/train car place [n]|open left|right|both|front|rear|start|stop|turn|back|close|couple|uncouple|delete §7- §bTrial cars (face along the rail; place [cars])"
     - "§7Add a set number at the end (works from the console); without one only a set within 16 blocks is meant"
     - "§e/train car show [n] §7- §bCars drawn as entities (walkable; doors and remove as above)"
     - "§e/train build start §7- §bStand on a straight rail facing the way (its section is repeated)"
@@ -179,6 +179,8 @@ halt:
   noRoom: "§cBlocks are in the way; clear a space 3 wide and 3 high above the rail."
   notLoaded: "§cThe chunks of the car are not loaded."
 desk:
+  couple: "Couple"
+  uncouple: "Uncouple"
   stoppedService: "Halted. To go on: slot 4. To park: slot 1."
   equipmentKeys: "§fHotbar:\n§61§r park\n§e2§r brake  §f3§r coast (N)  §a4§r power (departs)\n§b5§r ${0}§r  §b6§r ${1}§r\n§d7§r desk  §d8§r change ends  §c9§r emergency brake"
   equipmentKeysTwin: "§fHotbar:\n§61§r park\n§e2§r brake  §f3§r coast (N)  §a4§r power (departs)\n§b5§r ${0}§r  §b6§r ${1}§r\n§d7§r desk  §c9§r emergency brake"
@@ -211,6 +213,12 @@ set:
   running: "running"
   halted: "halted on the line"
 car:
+  COUPLED: "§aCoupled."
+  UNCOUPLED: "§aUncoupled."
+  NOT_ADJACENT: "§cNo set stands against an end on the same straight."
+  MIXED_LENGTH: "§cCars of different lengths cannot be coupled."
+  TOO_MANY: "§cThat would be more cars than allowed."
+  NOT_COUPLED: "§eThis set is not coupled."
   cabLocked: "§eThe cab is locked while somebody drives."
   driverTaken: "§eSomebody is driving already."
   walkOver: "§eSit at the desk at the other end to change ends."
@@ -301,6 +309,8 @@ management:
   setStart: Depart
   setStop: Park
   setTurn: Change ends
+  setCouple: "Couple"
+  setUncouple: "Uncouple"
   setBack: Back up
   setRemove: Remove the set
   setRemoveAsk: "Remove car set #${0}?"

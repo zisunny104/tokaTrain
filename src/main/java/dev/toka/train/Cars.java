@@ -30,6 +30,30 @@ final class Cars {
                 add(set, file);
             }
         }
+        // Coupled sets are written down by name; the chain is made again once all are read.
+        for (StandingCar set : sets) {
+            if (set.aheadName() == null) continue;
+            sets.stream().filter(other -> other.name().equals(set.aheadName())).findFirst().ifPresent(other -> other.link(set));
+        }
+        sets.forEach(StandingCar::prune);
+    }
+
+    /** Couples a set to whichever stands against it. */
+    StandingCar.Result couple(StandingCar set) {
+        StandingCar.Result why = StandingCar.Result.NOT_ADJACENT;
+        for (StandingCar other : sets) {
+            if (other.leader() == set.leader()) continue;
+            StandingCar.Result result = set.couple(other);
+            if (result == StandingCar.Result.COUPLED) return result;
+            if (result != StandingCar.Result.NOT_ADJACENT) why = result;
+        }
+        return why;
+    }
+
+    /** The parked set standing just beyond the head of a train on its way, or null. */
+    StandingCar ahead(StandingCar train) {
+        Track.Pos beyond = train.beyondHead();
+        return sets.stream().filter(set -> set.occupies(train.world(), beyond)).findFirst().orElse(null);
     }
 
     int count() { return sets.size(); }

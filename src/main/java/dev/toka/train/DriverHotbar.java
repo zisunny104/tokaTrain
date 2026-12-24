@@ -62,7 +62,7 @@ final class DriverHotbar implements Listener {
             Item item = Item.get(icon, ITEMS[slot][1], 1);
             item.setCustomName(plugin.text("slot." + key));
             // With a desk at each end there is nothing to change ends with: the slot shows empty.
-            if (key.equals("turn") && ((CarSeat)player.riding).car.doubleCab()) item = Item.get(Item.AIR);
+            if (key.equals("turn") && ((CarSeat)player.riding).car.trainTwin()) item = Item.get(Item.AIR);
             var packet = new InventorySlotPacket();
             packet.inventoryId = ContainerIds.INVENTORY;
             packet.slot = slot;
