@@ -4,6 +4,9 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 from PIL import Image
 import stock_preview as m
 
+# device, how far out from the middle, foot of the panel and place along the car; by kind of car (maintenance last)
+CONTROLS={False:(('sensor',22.4,-6,0),('bow',14,44,21)),True:(('lift',22,3,0),('boom',22,3,72))}
+
 def subtract(cube,hole):
     """Split one (lo,hi,uv) cube into the parts outside the hole (lo,hi)."""
     lo,hi,uv=list(cube[0]),list(cube[1]),cube[2]
@@ -55,7 +58,7 @@ def export(id, name, mt):
     slots=('lift','boom') if mt else ('left','right')
     data['train.yml']=f"""id: {id}
 uuid: {uid('model')}
-version: 1.0.2
+version: 1.0.3
 {'double-cab: false' if mt else 'double-cab: true'}
 format: 1
 name: {name}
@@ -74,7 +77,7 @@ controls:
 """.encode()
     data['seats.yml']=b'rows: [5, 7]\n'
     data['doors.yml']=b'{}\n'
-    write('manifest.json',dict(format_version=2,header=dict(name=name,description='tokaTrain',uuid=uid('pack'),version=[1,0,2],min_engine_version=[1,20,0]),modules=[dict(type='resources',uuid=uid('module'),version=[1,0,2])]))
+    write('manifest.json',dict(format_version=2,header=dict(name=name,description='tokaTrain',uuid=uid('pack'),version=[1,0,3],min_engine_version=[1,20,0]),modules=[dict(type='resources',uuid=uid('module'),version=[1,0,3])]))
     tex=Image.new('RGBA',(64,64))
     for i,c in enumerate(m.colors):
         x,y=i%4*16,i//4*16
@@ -92,6 +95,10 @@ controls:
         'lamps':{'scale':bit(64)},'flash':{'scale':bit(128)+' * (math.sin(query.life_time * 720) > 0 ? 1 : 0)'}}
     if mt:
         action['lift']={'position':[0,bit(4,4)+' * 6',0]}
+        action['on_lift']={'scale':bit(4,4)+' > 0'}
+        action['on_boom']={'scale':boom+' > 0'}
+        action['lever_lift']={'rotation':['-35 + 35 * '+bit(4,4),0,0]}
+        action['lever_boom']={'rotation':['-42 + 28 * '+boom,0,0]}
         action['boom']={'rotation':[0,'('+boom+' == 2 ? -40 : ('+boom+' == 3 ? 40 : 0)) * (math.mod(query.variant, 32) >= 6 && math.mod(query.variant, 32) <= 9 ? 1 : -1)',0]}
         action['arm']={'rotation':['('+boom+' > 0 ? -45 : 0)',0,0]}
         action['jib']={'rotation':['('+boom+' > 0 ? -135 : 0)',0,0]}
@@ -100,6 +107,10 @@ controls:
         action['hook']={'rotation':[180,0,0]}
     else:
         action['sensor']={'position':[0,'-2 * '+bit(1),0]}
+        action['on_sensor']={'scale':bit(1)}
+        action['on_bow']={'scale':bit(2)}
+        action['lever_sensor']={'rotation':['-35 + 70 * '+bit(1),0,0]}
+        action['lever_bow']={'rotation':['-35 + 70 * '+bit(2),0,0]}
         action['bow']={'rotation':['-28 * '+bit(2),0,0]}
     for v in range(2 if mt else 5):
         label='g'+str(v)
@@ -168,11 +179,24 @@ controls:
                     for c,x,X,y,Y in ((0,9,20,0,14),(2,8,9,0,31),(0,19,20,14,31),(12,9,19,14,31),(0,8,20,31,36)):
                         cube('root' if c!=12 else 'glass',c,*sorted((side*x,side*X)),y,Y,z,Z)
                 cube('root',0,-8,8,31,36,z,Z)
+        # A control stand where a click switches each device: a panel with its lamp, and a lever that leans
+        # the way the device stands.
+        if (v==0 if mt else v<4):
+            for name,x,b,z in CONTROLS[mt]:
+                for side in (-1,1):
+                    def part(bone,c,x0,x1,y0,y1,z0,z1):
+                        cube(bone,c,*sorted((side*x0,side*x1)),y0,y1,z0,z1)
+                    part('root',6,x,x+1,b,b+7,z-7,z+7)
+                    part('root',4,x+1,x+1.4,b+3.5,b+6,z+3,z+5.5)
+                    part('on_'+name,10,x+1.1,x+1.6,b+3.4,b+6.1,z+2.9,z+5.6)
+                    part('root',2,x+1,x+1.5,b+1,b+3,z-4,z+1)
+                    part('lever_'+name,8,x+1.6,x+2.6,b+2,b+10,z-2.1,z-0.9)
+                    part('lever_'+name,9,x+1.3,x+2.9,b+9.5,b+12,z-2.7,z-0.3)
         bones=[]
         clean(groups)
         for k,items in groups.items():
             items=[dict(origin=lo,size=[round(hi[i]-lo[i],4) for i in range(3)],uv={f:dict(uv=uv,uv_size=[8,8]) for f in ('north','south','east','west','up','down')}) for lo,hi,uv in items]
-            bone=dict(name=k,pivot={'boom':[0,18,80],'arm':[0,37,80],'jib':[0,35,43],'ext':[0,30,73],'hook':[0,30,88],'bow':[0,46,11]}.get(k,[0,0,0]),cubes=items+turned.get(k,[]))
+            bone=dict(name=k,pivot={**{'lever_'+n:[0,b+2,z-1.5] for n,x,b,z in CONTROLS[mt]},'boom':[0,18,80],'arm':[0,37,80],'jib':[0,35,43],'ext':[0,30,73],'hook':[0,30,88],'bow':[0,46,11]}.get(k,[0,0,0]),cubes=items+turned.get(k,[]))
             if k!='root':bone['parent']={'arm':'boom','jib':'arm','ext':'jib','hook':'ext'}.get(k,'root')
             bones.append(bone)
         shapes.append(dict(description=dict(identifier=geos[label],texture_width=64,texture_height=64,visible_bounds_width=18,visible_bounds_height=10,visible_bounds_offset=[0,2,0]),bones=bones))

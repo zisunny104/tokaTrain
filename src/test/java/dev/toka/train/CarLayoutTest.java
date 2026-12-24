@@ -29,6 +29,18 @@ public class CarLayoutTest {
         }
     }
 
+    @Test public void equipmentIsSwitchedWhereItIsDrawn() {
+        int length = CarBody.STANDARD.length;
+        org.junit.Assert.assertEquals("lift", CarLayout.equipment(6, 1, 1, length));
+        org.junit.Assert.assertEquals("boom", CarLayout.equipment(11, 1, -1, length));
+        org.junit.Assert.assertEquals("bow", CarLayout.equipment(6, 3, 0, length));
+        org.junit.Assert.assertEquals("sensor", CarLayout.equipment(5, 0, -1, length));
+        // The cab, the aisle floor and the doors keep what a click on them did before.
+        org.junit.Assert.assertNull(CarLayout.equipment(2, 1, 1, length));
+        org.junit.Assert.assertNull(CarLayout.equipment(6, 0, 0, length));
+        org.junit.Assert.assertNull(CarLayout.equipment(3, 1, 1, length));
+    }
+
     @Test public void serviceBodyHasOneBlockDoors() {
         var cells = CarLayout.cells(Track.Side.SOUTH, 1, CarBody.SERVICE);
         assertEquals(java.util.List.of(3, 9), cells.stream().filter(c -> c.side() == 1 && c.y() == 1)

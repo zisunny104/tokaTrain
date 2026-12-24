@@ -409,6 +409,18 @@ final class StandingCar implements Listener {
         return Result.OK;
     }
 
+    /** The equipment of this set that a click on one of its blocks switches, or null. */
+    private String deviceAt(Track.Pos pos) {
+        if (!place.shell() || controls().actions().isEmpty()) return null;
+        Track.Side heading = place.heading(), right = CarLayout.right(heading);
+        int dx = pos.x() - place.origin().x(), dz = pos.z() - place.origin().z();
+        int step = dx * heading.dx + dz * heading.dz, car = step / body.length, along = step % body.length;
+        // The cars behind the first are drawn turned about.
+        String device = CarLayout.equipment(car == 0 ? along : body.length - 1 - along, pos.y() - place.origin().y(),
+                dx * right.dx + dz * right.dz, body.length);
+        return device != null && controls().actions().contains(device) ? device : null;
+    }
+
     /** The two blocks of the way into the head cab, on a set whose model has a partition there. */
     private java.util.List<Track.Pos> cabDoorway() {
         if (place == null || !place.shell() || !controls().doors()) return java.util.List.of();
@@ -737,7 +749,9 @@ final class StandingCar implements Listener {
         int spot = driverSpot(pos);
         if (place.shell() && !available()) return;
         if (player.riding == null) {
-            if (cabLocked() && cabDoorway().contains(pos)) plugin.hint(player, "car.cabLocked");
+            String device = deviceAt(pos);
+            if (device != null) operate(player, device);
+            else if (cabLocked() && cabDoorway().contains(pos)) plugin.hint(player, "car.cabLocked");
             else if (original.side() != 0 && controls().doors()) clickDoor(player, original.side());
             else if (spot != 0 && inside(player)) sit(player, driverChair(), true);
             else if (rearSpot(pos)) {
@@ -942,6 +956,7 @@ final class StandingCar implements Listener {
             return;
         }
         reshape();
+        player.getLevel().addSound(player, cn.nukkit.level.Sound.RANDOM_CLICK);
         plugin.hint(player,"equipment.changed",label(action));
         status();
     }

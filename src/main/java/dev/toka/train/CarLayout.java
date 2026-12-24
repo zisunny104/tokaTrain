@@ -55,6 +55,22 @@ final class CarLayout {
         return asked == 0 ? !open || door == -1 || door == 1 : asked == door;
     }
 
+    /**
+     * The work equipment a block of a car stands for, or null: the platform and the crane of the maintenance car on
+     * its sides, the collector on the roof and the sensors under the floor of the inspection car.
+     *
+     * @param along blocks from the front of the car's own model, {@code across} from its middle line
+     */
+    static String equipment(int along, int height, int across, int length) {
+        int middle = length / 2;
+        boolean side = Math.abs(across) == 1;
+        if (side && height == 1 && Math.abs(along - middle) <= 2) return "lift";
+        if (side && height == 1 && (along == length - 3 || along == length - 2)) return "boom";
+        if (height == 3 && Math.abs(along - middle) <= 1) return "bow";
+        if (side && height == 0 && Math.abs(along - middle) <= 2) return "sensor";
+        return null;
+    }
+
     /** Data of the cab door, an iron trapdoor standing on the side of the cab that is away from the head. */
     static int cabDoor(Track.Side heading) {
         return panel(heading);
