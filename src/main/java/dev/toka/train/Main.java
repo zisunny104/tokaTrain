@@ -51,7 +51,8 @@ public final class Main extends PluginBase {
     public void onEnable() {
         reloadConfig();
         messages = new Messages(getClass().getClassLoader(), getDataFolder().toPath(), getConfig().getString("language", "zh-TW"), getLogger()::warning);
-        registerCommand("train", "tokatrain.use;tokatrain.admin", messages.text("registration.train.description"), messages.text("registration.train.usage"), "cart");
+        registerCommand("train", "tokatrain.use;tokatrain.admin", messages.text("registration.train.description"), messages.text("registration.train.usage"));
+        registerCommand("cart", "tokatrain.use;tokatrain.admin", messages.text("registration.cart.description"), messages.text("registration.cart.usage"));
         routes = new Routes(new File(getDataFolder(), "routes.yml"));
         trains = new Trains(this);
         signs = new Signs(this);
@@ -141,26 +142,30 @@ public final class Main extends PluginBase {
         player.sendActionBar(text, 5, stay, 10);
     }
 
+    /** /cart is the minecart trains that signs and routes call, /train the sets that are placed and driven. */
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        boolean cart = command != null && command.getName().equals("cart");
+        boolean admin = sender.hasPermission("tokatrain.admin");
         if (args.length == 0) {
-            tell(sender,"entry.description");
-            tell(sender,"entry.help");
-            if(sender instanceof Player && sender.hasPermission("tokatrain.admin"))tell(sender,"entry.admin");
+            tell(sender, cart ? "entry.cartDescription" : "entry.description");
+            tell(sender, cart ? "entry.cartHelp" : "entry.help");
+            if (!cart && sender instanceof Player && admin) tell(sender, "entry.admin");
             return true;
         }
-        String action = args.length == 0 ? "help" : args[0].toLowerCase(Locale.ROOT);
+        String action = args[0].toLowerCase(Locale.ROOT);
+        String usage = cart ? "cmd.cartUsage" : "cmd.usage";
         if (action.equals("help")) {
-            if(args.length>2){tell(sender,"entry.help");return true;}
-            var lines=new java.util.ArrayList<>(messages.lines("help.user"));
-            if (sender.hasPermission("tokatrain.admin")) lines.addAll(messages.lines("help.admin"));
-            if(!lines.isEmpty())sender.sendMessage(lines.removeFirst());
-            var page=dev.toka.i18n.Pager.of(lines,6,dev.toka.i18n.Pager.parse(args.length>1?args[1]:null,1));
+            if (args.length > 2) { tell(sender, cart ? "entry.cartHelp" : "entry.help"); return true; }
+            var lines = new java.util.ArrayList<>(messages.lines(cart ? "help.cartUser" : "help.user"));
+            if (admin) lines.addAll(messages.lines(cart ? "help.cartAdmin" : "help.admin"));
+            if (!lines.isEmpty()) sender.sendMessage(lines.removeFirst());
+            var page = dev.toka.i18n.Pager.of(lines, 6, dev.toka.i18n.Pager.parse(args.length > 1 ? args[1] : null, 1));
             page.lines().forEach(sender::sendMessage);
-            tell(sender,"entry.page",page.page(),page.pages());
+            tell(sender, cart ? "entry.cartPage" : "entry.page", page.page(), page.pages());
             return true;
         }
-        if (action.equals("list")) {
+        if (cart && action.equals("list")) {
             if (routes.names().isEmpty()) tell(sender, "route.none");
             for (String name : routes.names()) {
                 var route = routes.get(name);
@@ -169,33 +174,44 @@ public final class Main extends PluginBase {
             tell(sender, "running", trains.count());
             return true;
         }
-        if (!sender.hasPermission("tokatrain.admin")) {
+        if (!admin) {
             tell(sender, "cmd.noPermission");
             return true;
         }
         try {
+            if (cart) {
+                switch (action) {
+                    case "run" -> tell(sender, "result." + trains.run(args[1], args.length > 2 ? Integer.parseInt(args[2]) : 1).name());
+                    case "record" -> record(sender, args);
+                    case "schedule" -> schedule(sender, args);
+                    case "delete" -> tell(sender, routes.remove(args[1]) ? "route.deleted" : "result.NO_ROUTE", args[1]);
+                    case "info" -> info(sender, args[1]);
+                    case "status" -> {
+                        writeStatus();
+                        tell(sender, "state.line", getDescription().getVersion(), routes.names().size(), trains.count());
+                    }
+                    case "rename" -> rename(sender, args[1], args[2]);
+                    case "bind" -> bind(sender);
+                    case "clear" -> tell(sender, "cleared", trains.clear());
+                    default -> tell(sender, usage);
+                }
+                return true;
+            }
             switch (action) {
                 case "admin" -> {
-                    if(args.length!=1){tell(sender,"entry.help");return true;}
-                    if(sender instanceof Player player)windows.open(player);else tell(sender,"cmd.playerOnly");
+                    if (args.length != 1) tell(sender, "entry.help");
+                    else if (sender instanceof Player player) windows.open(player);
+                    else tell(sender, "cmd.playerOnly");
                 }
-                case "run" -> tell(sender, "result." + trains.run(args[1], args.length > 2 ? Integer.parseInt(args[2]) : 1).name());
-                case "record" -> record(sender, args);
-                case "schedule" -> schedule(sender, args);
-                case "delete", "remove" -> tell(sender, routes.remove(args[1]) ? "route.deleted" : "result.NO_ROUTE", args[1]);
-                case "info" -> info(sender, args[1]);
-                case "status" -> {
-                    writeStatus();
-                    tell(sender, "state.line", getDescription().getVersion(), routes.names().size(), trains.count());
+                case "list" -> {
+                    if (args.length != 1) tell(sender, usage);
+                    else listCars(sender);
                 }
-                case "rename" -> rename(sender, args[1], args[2]);
-                case "bind" -> bind(sender);
-                case "car" -> car(sender, args);
+                case "place", "open", "close", "start", "stop", "turn", "back", "couple", "uncouple", "remove" -> car(sender, action, args);
                 case "build" -> {
                     if (sender instanceof Player player) builder.command(player, args);
                     else tell(sender, "cmd.playerOnly");
                 }
-                case "clear" -> tell(sender, "cleared", trains.clear());
                 case "reload" -> {
                     loadModels();
                     reloadConfig();
@@ -205,14 +221,15 @@ public final class Main extends PluginBase {
                     writeStatus();
                     tell(sender, "reloaded");
                 }
-                default -> tell(sender, "cmd.usage");
+                default -> tell(sender, usage);
             }
         } catch (ArrayIndexOutOfBoundsException | NumberFormatException wrong) {
-            tell(sender, "cmd.usage");
+            tell(sender, usage);
         } catch (Routes.Changed changed) {
-            tell(sender,"management.changed");
+            tell(sender, "management.changed");
         } catch (IllegalStateException failure) {
-            tell(sender,"management.failed");getLogger().warning("train operation: "+failure);
+            tell(sender, "management.failed");
+            getLogger().warning("train operation: " + failure);
         }
         return true;
     }
@@ -275,25 +292,26 @@ public final class Main extends PluginBase {
         }
     }
 
-    /** /train car place|show [cars]|remove|open left|right|both|front|rear|close|start|stop|turn|back: the standing cars. */
-    private void car(CommandSender sender, String[] args) {
-        StandingCar.Result result;
-        String action = args[1].toLowerCase(Locale.ROOT);
-        if (action.equals("list")) {
-            if (args.length != 2) tell(sender, "cmd.usage");
-            else listCars(sender);
+    /**
+     * /train place [cars] [model], open [left|right|front|rear], close, start, stop, turn, back, couple, uncouple and
+     * remove: all but place take the number of a set last, else the nearest one.
+     */
+    private void car(CommandSender sender, String action, String[] args) {
+        if (action.equals("place")) {
+            place(sender, args);
             return;
         }
-        boolean making = action.equals("place") || action.equals("show");
-        // The number of a set comes last: after the side for "open", else right after the action.
-        int at = action.equals("open") ? 3 : 2;
-        boolean named = !making && args.length > at;
-        if (!making && args.length > at + 1) {
+        // Without a side both sides open.
+        boolean sided = action.equals("open") && args.length > 1 && !args[1].matches("\\d+");
+        String side = sided ? args[1].toLowerCase(Locale.ROOT) : "both";
+        int at = sided ? 2 : 1;
+        if (args.length > at + 1 || !java.util.List.of("left", "right", "both", "front", "rear").contains(side)) {
             tell(sender, "cmd.usage");
             return;
         }
-        StandingCar car = named ? cars.numbered(Integer.parseInt(args[at])) : making ? null : cars.near(sender);
-        if (car == null && !making) {
+        boolean named = args.length > at;
+        StandingCar car = named ? cars.numbered(Integer.parseInt(args[at])) : cars.near(sender);
+        if (car == null) {
             tell(sender, named ? "car.noSet" : "car.NONE");
             return;
         }
@@ -301,66 +319,51 @@ public final class Main extends PluginBase {
             tell(sender, "car.NOT_LOADED");
             return;
         }
-        switch (action) {
-            case "place", "show" -> {
-                if (!(sender instanceof Player player)) {
-                    tell(sender, "cmd.playerOnly");
-                    return;
-                }
-                int length = args.length > 2 ? Integer.parseInt(args[2]) : 1;
-                if (length < 1 || length > trains.maxCars()) {
-                    tell(sender, "cmd.usage");
-                    return;
-                }
-                boolean shell = action.equals("show");
-                String model = args.length > 3 ? args[3].toLowerCase(Locale.ROOT) : models.defaultId();
-                if (args.length > (shell ? 4 : 3) || !models.entries().containsKey(model)) {
-                    tell(sender, "cmd.usage");
-                    return;
-                }
-                // A set of plain cars has no model, so only the shown ones have a model's own limit.
-                int most = models.entries().get(model).maxCars(trains.maxCars());
-                if (shell && length > most) {
-                    tell(sender, "car.modelMax", models.entries().get(model).name(), most);
-                    return;
-                }
-                result = cars.place(player, length, shell, model);
-            }
-            case "remove", "delete" -> result = cars.remove(car);
-            case "close" -> result = car.doors(0, false);
-            case "start" -> result = car.depart();
-            case "couple" -> result = cars.couple(car);
-            case "uncouple" -> result = car.uncouple();
-            case "turn" -> result = car.turn();
-            case "back" -> result = car.back();
-            case "stop" -> result = car.park();
-            case "open" -> {
-                String side = args[2].toLowerCase(Locale.ROOT);
-                if (!java.util.List.of("left", "right", "both", "front", "rear").contains(side)) {
-                    tell(sender, "cmd.usage");
-                    return;
-                }
-                // The front is the end set down from: the train faces against that way, so its sides are the other way round.
-                result = car.doors(switch (side) {
-                    case "left" -> 1;
-                    case "right" -> -1;
-                    case "front" -> CarLayout.FRONT_DOOR;
-                    case "rear" -> CarLayout.REAR_DOOR;
-                    default -> 0;
-                }, true);
-            }
-            default -> {
-                tell(sender, "cmd.usage");
-                return;
-            }
-        }
+        StandingCar.Result result = switch (action) {
+            case "remove" -> cars.remove(car);
+            case "close" -> car.doors(0, false);
+            case "start" -> car.depart();
+            case "couple" -> cars.couple(car);
+            case "uncouple" -> car.uncouple();
+            case "turn" -> car.turn();
+            case "back" -> car.back();
+            case "stop" -> car.park();
+            // The front is the end set down from: the train faces against that way, so its sides are the other way round.
+            default -> car.doors(switch (side) {
+                case "left" -> 1;
+                case "right" -> -1;
+                case "front" -> CarLayout.FRONT_DOOR;
+                case "rear" -> CarLayout.REAR_DOOR;
+                default -> 0;
+            }, true);
+        };
         // By number or from the console there is nothing to see, so it is said.
         if (result == StandingCar.Result.OK && (named || !(sender instanceof Player))) tell(sender, "car.done");
-        else if (result == StandingCar.Result.NO_STRAIGHT || result == StandingCar.Result.SHORT_STATION) {
-            // Only placing gives these two, so the set asked for is the one in the arguments.
-            int each = models.entries().get(args.length > 3 ? args[3].toLowerCase(Locale.ROOT) : models.defaultId()).body().length;
-            tell(sender, "car." + result.name(), each, each * (args.length > 2 ? Integer.parseInt(args[2]) : 1));
-        } else tell(sender, "car." + result.name());
+        else tell(sender, "car." + result.name());
+    }
+
+    private void place(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player player)) {
+            tell(sender, "cmd.playerOnly");
+            return;
+        }
+        int length = args.length > 1 ? Integer.parseInt(args[1]) : 1;
+        String id = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : models.defaultId();
+        var model = models.entries().get(id);
+        if (length < 1 || length > trains.maxCars() || args.length > 3 || model == null) {
+            tell(sender, "cmd.usage");
+            return;
+        }
+        int most = model.maxCars(trains.maxCars());
+        if (length > most) {
+            tell(sender, "car.modelMax", model.name(), most);
+            return;
+        }
+        StandingCar.Result result = cars.place(player, length, true, id);
+        int each = model.body().length;
+        if (result == StandingCar.Result.NO_STRAIGHT || result == StandingCar.Result.SHORT_STATION)
+            tell(sender, "car." + result.name(), each, each * length);
+        else tell(sender, "car." + result.name());
     }
 
     private void listCars(CommandSender sender) {

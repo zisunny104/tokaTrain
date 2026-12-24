@@ -42,7 +42,7 @@ public class TrainWindowsTest {
         verify(player).sendMessage("management.invalid");
         windows.open(player); answer("4"); answer("0"); answer("[\"3\"]");
         verify(plugin.getServer(), times(1)).dispatchCommand(eq(player), anyString());
-        verify(plugin.getServer()).dispatchCommand(player, "train car show 3 standard");
+        verify(plugin.getServer()).dispatchCommand(player, "train place 3 standard");
     }
     @Test public void staleFareConfirmationDoesNotOverwriteExternalEdits() throws Exception {
         Path directory=folder.newFolder().toPath();Path config=directory.resolve("config.yml");

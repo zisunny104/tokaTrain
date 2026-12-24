@@ -54,7 +54,7 @@ final class TrainWindows implements Listener, AutoCloseable {
         menu(player, t("title"), "", List.of(button("overview", () -> overview(player)),
                 button("routes", () -> routes(player, 0)), button("fare", () -> fare(player)),
                 button("sets", () -> sets(player, 0)),
-                new Button("/train car show", "textures/items/minecart_normal", () -> models(player, 0)), button("close", () -> {})));
+                new Button(t("place"), "textures/items/minecart_normal", () -> models(player, 0)), button("close", () -> {})));
     }
     private void models(Player player, int requested) {
         if (!allowed(player)) return;
@@ -76,7 +76,7 @@ final class TrainWindows implements Listener, AutoCloseable {
                     try {
                         int count = Integer.parseInt(input(response, 0));
                         if (count < 1 || count > max) throw new IllegalArgumentException();
-                        dispatch(player, "train car show " + count + " " + model.id());
+                        dispatch(player, "train place " + count + " " + model.id());
                     } catch (IllegalArgumentException invalid) { player.sendMessage(t("invalid")); }
                 });
             }));
@@ -84,7 +84,7 @@ final class TrainWindows implements Listener, AutoCloseable {
         if (page > 0) buttons.add(button("previous", () -> models(player, page - 1)));
         if (page + 1 < pages) buttons.add(button("next", () -> models(player, page + 1)));
         buttons.add(button("back", () -> open(player)));
-        menu(player, "/train car show " + (page + 1) + "/" + pages, "", buttons);
+        menu(player, t("place") + " " + (page + 1) + "/" + pages, "", buttons);
     }
 
     private void overview(Player player) {
@@ -116,11 +116,11 @@ final class TrainWindows implements Listener, AutoCloseable {
         if (route == null) { player.sendMessage(t("changed")); routes(player, page); return; }
         String body = plugin.text("route.line", name, route.world(), route.points().size(), route.stops().size(), route.every(), route.cars());
         menu(player, name, body, List.of(
-                button("run", () -> { if(current(player,name,route,page)) { dispatch(player,"train run " + name + " " + route.cars()); detail(player,name,page); } }),
+                button("run", () -> { if(current(player,name,route,page)) { dispatch(player,"cart run " + name + " " + route.cars()); detail(player,name,page); } }),
                 button("schedule", () -> { if(current(player,name,route,page)) schedule(player,name,route,page); }),
                 button("rename", () -> { if(current(player,name,route,page)) rename(player,name,route,page); }),
                 button("delete", () -> { if(current(player,name,route,page)) confirm(player,t("deleteAsk",name), () -> {
-                    if(current(player,name,route,page)){dispatch(player,"train delete "+name);routes(player,page);}
+                    if(current(player,name,route,page)){dispatch(player,"cart delete "+name);routes(player,page);}
                 }, () -> detail(player,name,page)); }), button("back", () -> routes(player,page))));
     }
     private void dispatch(Player player, String command) { if (allowed(player)) plugin.getServer().dispatchCommand(player, command); }
@@ -134,7 +134,7 @@ final class TrainWindows implements Listener, AutoCloseable {
             try {
                 int seconds = Integer.parseInt(input(response,0)), cars = Integer.parseInt(input(response,1));
                 if ((seconds != 0 && (seconds < 10 || seconds > 86400)) || cars < 1 || cars > plugin.trains().maxCars()) throw new IllegalArgumentException();
-                dispatch(player,"train schedule " + name + " " + (seconds == 0 ? "off" : seconds) + " " + cars);
+                dispatch(player,"cart schedule " + name + " " + (seconds == 0 ? "off" : seconds) + " " + cars);
                 detail(player,name,page);
             } catch (IllegalArgumentException failure) { player.sendMessage(t("invalid")); schedule(player,name,expected,page); }
         });
@@ -162,9 +162,9 @@ final class TrainWindows implements Listener, AutoCloseable {
         for (String[] action : new String[][]{{"setOpenLeft", "open left"}, {"setOpenRight", "open right"}, {"setClose", "close"},
                 {"setStart", "start"}, {"setStop", "stop"}, {"setTurn", "turn"}, {"setBack", "back"},
                 {"setCouple", "couple"}, {"setUncouple", "uncouple"}})
-            buttons.add(button(action[0], () -> { dispatch(player, "train car " + action[1] + " " + n); set(player, n); }));
+            buttons.add(button(action[0], () -> { dispatch(player, "train " + action[1] + " " + n); set(player, n); }));
         buttons.add(button("setRemove", () -> confirm(player, t("setRemoveAsk", n),
-                () -> { dispatch(player, "train car delete " + n); sets(player, 0); }, () -> set(player, n))));
+                () -> { dispatch(player, "train remove " + n); sets(player, 0); }, () -> set(player, n))));
         buttons.add(button("back", () -> sets(player, 0)));
         menu(player, t("sets") + " #" + n, line(n), buttons);
     }
@@ -177,7 +177,7 @@ final class TrainWindows implements Listener, AutoCloseable {
                 String next=input(response,0);
                 if(next.equals(name)){detail(player,name,page);return;}
                 if(!Routes.validName(next)||plugin.routes().get(next)!=null)throw new IllegalArgumentException();
-                dispatch(player,"train rename "+name+" "+next);routes(player,page);
+                dispatch(player,"cart rename "+name+" "+next);routes(player,page);
             }catch(IllegalArgumentException failure){player.sendMessage(t("invalid"));rename(player,name,expected,page);}
         });
     }

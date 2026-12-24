@@ -1,24 +1,13 @@
 help:
   user:
     - "§e=== 列車 ==="
-    - "§7右鍵 §f[礦車] §7告示牌呼叫列車；潛行下車。"
-    - "§e/train list §7- §b查看路線與行駛中的列車"
   admin:
-    - "§7告示牌：第 1 行 train、第 2 行節數、第 3 行開往 N/S/E/W（可空）、第 4 行路線（可空）"
-    - "§e/train bind §7- §b站在鐵軌上輸入，再右鍵告示牌指定停靠位置"
-    - "§e/train record start <名稱> [free] §7- §b沿路走一遍錄製路線（free＝不需鐵軌）"
-    - "§e/train record stop <秒> §7- §b在目前位置設站點"
-    - "§e/train record save|cancel §7- §b儲存或放棄"
-    - "§e/train info <路線> §7- §b查看路線與站點"
-    - "§e/train rename <路線> <新名稱> §7- §b路線改名"
-    - "§e/train status §7- §b狀態（同時寫入 status.json）"
-    - "§e/train run <路線> [節數] §7- §b立刻發車"
-    - "§e/train schedule <路線> <秒|off> [節數] §7- §b定時發車"
-    - "§e/train delete <路線> §7- §b刪除路線"
-    - "§e/train car list §7- §b列出車組與編號"
-    - "§e/train car place [n]|open left|right|both|front|rear|start|stop|turn|back|close|couple|uncouple|delete §7- §b車組（面向車身方向；place 後可加節數）"
+    - "§e/train place [節數] [車型] §7- §b在腳下的鐵軌放一組列車"
+    - "§e/train list §7- §b列出車組與編號"
+    - "§e/train open [left|right|front|rear]、close §7- §b開關門（不寫方向就是兩側）"
+    - "§e/train start|stop|turn|back §7- §b發車、停靠、換端、退回"
+    - "§e/train couple|uncouple|remove §7- §b併結、解編、收回"
     - "§7車組操作可在最後加編號（主控台可用）；不加編號只找身邊 16 格內的車組"
-    - "§e/train car show [節數] §7- §b實體外觀的車廂（可走進去，開關門與收回同上）"
     - "§e/train build start §7- §b站在平直軌道上、面向延伸方向開始（照腳下斷面鋪）"
     - "§e/train build straight [格] §7- §b直行（只有您看得到預覽）"
     - "§e/train build left|right [大小] §7- §b緩入緩出的 90 度大彎（預設 32，最小 25）"
@@ -28,7 +17,24 @@ help:
     - "§e/train build pick §7- §b破壞＝起點、點擊＝終點，自動算路徑"
     - "§e/train build to §7- §bstart 之後走到終點、面向行進方向輸入，自動算出路徑"
     - "§e/train build back|confirm|cancel|undo §7- §b退一步／建造／放棄／復原上次建造"
-    - "§e/train clear|reload §7- §b收回所有礦車列車（不含車組）／重新讀取"
+    - "§e/train admin|reload §7- §b管理視窗／重新讀取"
+  cartUser:
+    - "§e=== 礦車列車 ==="
+    - "§7右鍵 §f[礦車] §7告示牌呼叫列車；潛行下車。"
+    - "§e/cart list §7- §b查看路線與行駛中的礦車列車"
+  cartAdmin:
+    - "§7告示牌：第 1 行 cart、第 2 行節數、第 3 行開往 N/S/E/W（可空）、第 4 行路線（可空）"
+    - "§e/cart bind §7- §b站在鐵軌上輸入，再右鍵告示牌指定停靠位置"
+    - "§e/cart record start <名稱> [free] §7- §b沿路走一遍錄製路線（free＝不需鐵軌）"
+    - "§e/cart record stop <秒> §7- §b在目前位置設站點"
+    - "§e/cart record save|cancel §7- §b儲存或放棄"
+    - "§e/cart info <路線> §7- §b查看路線與站點"
+    - "§e/cart rename <路線> <新名稱> §7- §b路線改名"
+    - "§e/cart status §7- §b狀態（同時寫入 status.json）"
+    - "§e/cart run <路線> [節數] §7- §b立刻發車"
+    - "§e/cart schedule <路線> <秒|off> [節數] §7- §b定時發車"
+    - "§e/cart delete <路線> §7- §b刪除路線"
+    - "§e/cart clear §7- §b收回所有礦車列車"
 side:
   NORTH: "北"
   SOUTH: "南"
@@ -85,6 +91,7 @@ pick:
   first: "§bpos1 §f${0} ${1} ${2}，朝${3}。"
   second: "§bpos2 §f${0} ${1} ${2}，朝${3}。"
 cmd:
+  cartUsage: "§c用法不正確，輸入 /cart help 查看。"
   noPermission: "§c您沒有權限。"
   playerOnly: "§c這個指令要在遊戲內使用。"
   usage: "§c用法不正確，輸入 /train help 查看。"
@@ -226,7 +233,7 @@ car:
   driverTaken: "§e已經有人在駕駛了。"
   walkOver: "§e到另一端的駕駛座坐下就能換端。"
   done: "§a已完成。"
-  noSet: "§c沒有這個編號的車組，用 /train car list 查看。"
+  noSet: "§c沒有這個編號的車組，用 /train list 查看。"
   noSets: "§7目前沒有車組。"
   driverDoors: "§e車門由駕駛控制中。"
   modelMax: "§c${0}最多 ${1} 節。"
@@ -238,7 +245,7 @@ car:
   noBuild: "§e乘車時請勿破壞或放置方塊。"
   END: "§e前方已無軌道，請換端。"
   TURNED: "§a已完成換端。"
-  keepSeatedAdmin: "§e列車行駛中，請勿離開座位。（您不在駕駛座；停車請用 /train car stop）§7（再潛行 ${0} 次強制下車）"
+  keepSeatedAdmin: "§e列車行駛中，請勿離開座位。（您不在駕駛座；停車請用 /train stop）§7（再潛行 ${0} 次強制下車）"
   drive: "§a列車發車。第 2 格煞車可隨處停車，第 1 格停靠。"
   MOVING: "§c列車行駛中。"
   NOT_PARKED: "§e尚未停靠，請先用第 1 格停靠。"
@@ -248,13 +255,13 @@ car:
   halted: "§e列車暫停，車門不開。"
   deskChanged: "§e列車狀態已改變，請重新開啟駕駛台。"
   keepSeatedDriver: "§e列車行駛中，停車後即可起身（第 2 格煞車）。§7（再潛行 ${0} 次強制下車）"
-  NOT_SHELL: "§c只有 /train car show 的車廂可以行駛。"
+  NOT_SHELL: "§c一般車廂不能行駛，請收回後用 /train place 重新放置。"
   NO_SEAT: "§c座位已滿，無法發車。"
   NOT_MOVING: "§c列車沒有在行駛。"
   NO_STOP: "§e此處無法停靠（需整列長度的平直鐵軌），請繼續行駛。"
   arrived: "§a列車到站，下車請按潛行起身。"
   keepSeated: "§e列車行駛中，請勿離開座位。§7（再潛行 ${0} 次強制下車）"
-  EXISTS: "§c已經有一節車了，先 /train car delete。"
+  EXISTS: "§c已經有一節車了，先 /train remove。"
   NONE: "§c目前沒有車組。"
   NO_STRAIGHT: "§c從腳下往前要有 ${1} 格直線鐵軌。"
   NOT_FREE: "§c車廂範圍內有方塊，請清空寬 3 的空間（鐵軌以上高 3 格）。"
@@ -290,19 +297,26 @@ slot:
   park: "§6停靠"
   turn: "§d換端"
 registration:
-  train:
+  cart:
     description: "礦車列車"
+    usage: "/cart help"
+  train:
+    description: "列車"
     usage: "/train help"
 
 
 entry:
-  description: '礦車列車、告示牌呼叫與固定路線排程發車。'
+  cartDescription: "告示牌呼叫與固定路線排程發車的礦車列車。"
+  cartHelp: "/cart help 查看指令說明"
+  cartPage: "第 ${0}/${1} 頁 · /cart help <頁碼>"
+  description: '可放置、駕駛與併結的列車。'
   help: '/train help 查看指令說明'
   playerOnly: '只能在遊戲內使用。'
   page: '第 ${0}/${1} 頁 · /train help <頁碼>'
   admin: '/train admin 開啟列車管理視窗'
 
 management:
+  place: "放置列車"
   title: 列車管理
   overview: 總覽
   sets: 車組管理

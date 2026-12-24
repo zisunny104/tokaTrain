@@ -1,24 +1,13 @@
 help:
   user:
     - "§e=== Trains ==="
-    - "§7Right click a §f[train] §7sign to call a train; sneak to leave."
-    - "§e/train list §7- §bRoutes and running trains"
   admin:
-    - "§7Sign: line 1 train, line 2 cars, line 3 to N/S/E/W (optional), line 4 route (optional)"
-    - "§e/train bind §7- §bStand on a rail, then right click a sign to set where it stops"
-    - "§e/train record start <name> [free] §7- §bWalk the route to record it (free = no rails)"
-    - "§e/train record stop <seconds> §7- §bMark a station here"
-    - "§e/train record save|cancel §7- §bKeep or drop it"
-    - "§e/train info <route> §7- §bShow a route and its stops"
-    - "§e/train rename <route> <new> §7- §bRename a route"
-    - "§e/train status §7- §bState (also written to status.json)"
-    - "§e/train run <route> [cars] §7- §bDepart now"
-    - "§e/train schedule <route> <seconds|off> [cars] §7- §bTimetable"
-    - "§e/train delete <route> §7- §bDelete a route"
-    - "§e/train car list §7- §blist car sets and their numbers"
-    - "§e/train car place [n]|open left|right|both|front|rear|start|stop|turn|back|close|couple|uncouple|delete §7- §bTrial cars (face along the rail; place [cars])"
-    - "§7Add a set number at the end (works from the console); without one only a set within 16 blocks is meant"
-    - "§e/train car show [n] §7- §bCars drawn as entities (walkable; doors and remove as above)"
+    - "§e/train place [cars] [model] §7- §bPlace a set on the rail at your feet"
+    - "§e/train list §7- §bList the sets and their numbers"
+    - "§e/train open [left|right|front|rear], close §7- §bDoors (both sides when no side is given)"
+    - "§e/train start|stop|turn|back §7- §bDepart, park, change ends, go back"
+    - "§e/train couple|uncouple|remove §7- §bCouple, uncouple, take away"
+    - "§7Add a set number last (works from the console); without it the set within 16 blocks"
     - "§e/train build start §7- §bStand on a straight rail facing the way (its section is repeated)"
     - "§e/train build straight [blocks] §7- §bStraight on (only you see it)"
     - "§e/train build left|right [size] §7- §bA wide quarter turn that eases in and out (32; at least 25)"
@@ -28,7 +17,24 @@ help:
     - "§e/train build pick §7- §bBreak for the start, click for the end; the way is worked out"
     - "§e/train build to §7- §bAfter start, stand at the far end facing onward: the way there is worked out"
     - "§e/train build back|confirm|cancel|undo §7- §bStep back / lay it / drop it / undo the last"
-    - "§e/train clear|reload §7- §bRemove all minecart trains (not car sets) / read again"
+    - "§e/train admin|reload §7- §bAdministration window / read again"
+  cartUser:
+    - "§e=== Minecart trains ==="
+    - "§7Right click a §f[minecart] §7sign to call a train; sneak to get off."
+    - "§e/cart list §7- §bRoutes and running minecart trains"
+  cartAdmin:
+    - "§7Sign: line 1 cart, line 2 cars, line 3 to N/S/E/W (optional), line 4 route (optional)"
+    - "§e/cart bind §7- §bStand on a rail, then right click a sign to set where it stops"
+    - "§e/cart record start <name> [free] §7- §bWalk the route to record it (free = no rails)"
+    - "§e/cart record stop <seconds> §7- §bMark a station here"
+    - "§e/cart record save|cancel §7- §bKeep or drop it"
+    - "§e/cart info <route> §7- §bShow a route and its stops"
+    - "§e/cart rename <route> <new> §7- §bRename a route"
+    - "§e/cart status §7- §bState (also written to status.json)"
+    - "§e/cart run <route> [cars] §7- §bDepart now"
+    - "§e/cart schedule <route> <seconds|off> [cars] §7- §bTimetable"
+    - "§e/cart delete <route> §7- §bDelete a route"
+    - "§e/cart clear §7- §bRemove all minecart trains"
 side:
   NORTH: "north"
   SOUTH: "south"
@@ -85,6 +91,7 @@ pick:
   first: "§bpos1 §f${0} ${1} ${2}, ${3}."
   second: "§bpos2 §f${0} ${1} ${2}, ${3}."
 cmd:
+  cartUsage: "§cWrong usage, see /cart help."
   noPermission: "§cYou do not have permission."
   playerOnly: "§cUse this command in the game."
   usage: "§cWrong usage, see /train help."
@@ -226,7 +233,7 @@ car:
   driverTaken: "§eSomebody is driving already."
   walkOver: "§eSit at the desk at the other end to change ends."
   done: "§aDone."
-  noSet: "§cNo set has that number, see /train car list."
+  noSet: "§cNo set has that number, see /train list."
   noSets: "§7There are no car sets."
   driverDoors: "§eThe driver has the doors."
   modelMax: "§c${0}: ${1} cars at most."
@@ -238,7 +245,7 @@ car:
   noBuild: "§eNo building or breaking while riding."
   END: "§eNo track ahead: change ends."
   TURNED: "§aChanged ends."
-  keepSeatedAdmin: "§eStay seated. (You are not driving; /train car stop stops it.)§7 (sneak ${0} more to jump off)"
+  keepSeatedAdmin: "§eStay seated. (You are not driving; /train stop stops it.)§7 (sneak ${0} more to jump off)"
   drive: "§aDeparting. Slot 2 brakes to a stop anywhere, slot 1 parks."
   MOVING: "§cThe train is moving."
   NOT_PARKED: "§eNot parked yet: park with slot 1 first."
@@ -248,13 +255,13 @@ car:
   halted: "§eHalted; the doors stay shut."
   deskChanged: "§eThe train changed; open the desk again."
   keepSeatedDriver: "§eStop before getting up (slot 2 brakes).§7 (sneak ${0} more to jump off)"
-  NOT_SHELL: "§cOnly cars made by /train car show drive."
+  NOT_SHELL: "§cPlain cars do not drive: remove them and use /train place."
   NO_SEAT: "§cNot enough seats to depart."
   NOT_MOVING: "§cThe train is not moving."
-  NO_STOP: "§eCannot stand here (needs level straight rail the length of the set): depart again or /train car delete."
+  NO_STOP: "§eCannot stand here (needs level straight rail the length of the set): depart again or /train remove."
   arrived: "§aArrived, sneak to get up."
   keepSeated: "§ePlease stay seated while moving.§7 (sneak ${0} more to jump off)"
-  EXISTS: "§cA car is already there, /train car delete first."
+  EXISTS: "§cA car is already there, /train remove first."
   NONE: "§cThere is no car set."
   NO_STRAIGHT: "§cNeeds ${1} blocks of straight rail ahead of your feet."
   NOT_FREE: "§cClear a space 3 wide and 3 high above the rail."
@@ -290,12 +297,18 @@ slot:
   park: "§6Park"
   turn: "§dChange ends"
 registration:
-  train:
+  cart:
     description: "Minecart trains"
+    usage: "/cart help"
+  train:
+    description: "Trains"
     usage: "/train help"
 
 
 entry:
+  cartDescription: "Minecart trains called by signs and run on timetables."
+  cartHelp: "/cart help View commands"
+  cartPage: "Page ${0}/${1} · /cart help <page>"
   description: 'Minecart trains, sign calls and scheduled routes.'
   help: '/train help View commands'
   playerOnly: 'This command is only available in game.'
@@ -303,6 +316,7 @@ entry:
   admin: '/train admin Open train administration'
 
 management:
+  place: "Place a train"
   title: Train administration
   overview: Overview
   sets: Car sets
