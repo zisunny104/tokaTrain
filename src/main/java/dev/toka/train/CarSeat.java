@@ -18,6 +18,8 @@ public final class CarSeat extends CarModel implements EntityRideable {
     private boolean leaving;
     /** The tick somebody held to the seat was last answered, so that a held key does not repeat it. */
     int answered = -1000;
+    /** How many times in a row the rider has pressed to get up on the way. */
+    int presses;
     private final float height;
     /** Whether this is the chair of the driver. */
     boolean driver;
@@ -73,9 +75,8 @@ public final class CarSeat extends CarModel implements EntityRideable {
             if (entity instanceof Player player && player.isOnline() && player.isAlive() && player.riding == null
                     && player.level == level && player.distanceSquared(this) < 25) {
                 // Whether one may get up is asked of the car, so it cannot disagree with what the car is doing.
-                if (car.held()) {
+                if (car.held() && !car.insists(this, player)) {
                     mountEntity(player);
-                    car.keptSeated(this, player);
                     return;
                 }
                 if (driver) {

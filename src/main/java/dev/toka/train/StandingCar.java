@@ -434,7 +434,10 @@ final class StandingCar implements Listener {
         for (Track.Pos pos : cabDoorway()) {
             if (level.getChunkIfLoaded(pos.x() >> 4, pos.z() >> 4) == null) continue;
             int now = level.getBlockIdAt(pos.x(), pos.y(), pos.z());
-            if (shut && now == Block.AIR)
+            // Redstone turns the trapdoor flat; it is stood up again.
+            boolean moved = now == Block.IRON_TRAPDOOR
+                    && level.getBlockDataAt(pos.x(), pos.y(), pos.z()) != CarLayout.cabDoor(place.heading());
+            if (shut && (now == Block.AIR || moved))
                 level.setBlock(at(pos), Block.get(Block.IRON_TRAPDOOR, CarLayout.cabDoor(place.heading())), true, false);
             else if (!shut && drive == null && now == Block.IRON_TRAPDOOR)
                 level.setBlock(at(pos), Block.get(Block.AIR), true, false);
@@ -818,28 +821,58 @@ final class StandingCar implements Listener {
         return pos.equals(new Track.Pos(chair.x() - heading.dx, chair.y(), chair.z() - heading.dz)) ? 2 : 0;
     }
 
-    /** A halted set has no blocks to click: a click on the rails or the ground under it boards it. */
+    /**
+     * A set on the line is entities only, so a click meant for it lands on whatever is behind or below, and a block in
+     * the hand would be built there. Any click on it, or through it, boards a halted set and builds nothing; sneaking
+     * builds as usual.
+     */
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onBoard(PlayerInteractEvent event) {
-        if (event.getAction() != PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK || !halted()) return;
+        boolean onBlock = event.getAction() == PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK;
+        if (!onBlock && event.getAction() != PlayerInteractEvent.Action.RIGHT_CLICK_AIR || drive == null) return;
         Player player = event.getPlayer();
-        Block block = event.getBlock();
-        if (player.riding != null || player.isSneaking() || !block.getLevel().getFolderName().equals(place.world())) return;
-        // The lever of a switch beside the line has to stay usable, and so has building with something in the hand.
-        if (block.canBeActivated() || !cn.nukkit.utils.Rail.isRailBlock(block.getId())
-                && player.getInventory().getItemInHand().getId() != Block.AIR) return;
+        if (player.riding != null || player.isSneaking() || !player.getLevel().getFolderName().equals(place.world())) return;
+        boolean empty = player.getInventory().getItemInHand().getId() == Block.AIR;
+        Vector3 eye = player.add(0, player.getEyeHeight(), 0);
+        Vector3 end;
+        Hit hit = null;
+        if (onBlock) {
+            Block block = event.getBlock();
+            // The lever of a switch beside the line has to stay usable.
+            if (block.canBeActivated()) return;
+            end = block.add(0.5, 0.5, 0.5);
+            hit = aimed(end, -1, 2.5);
+            if (hit == null && !empty) hit = aimed(block.getSide(event.getFace()).add(0.5, 0.5, 0.5), -0.5, 4.5);
+        } else {
+            if (!empty) return;
+            end = eye.add(player.getDirectionVector().multiply(5));
+        }
+        // Looking through the side of the car at something beyond it.
+        Vector3 way = end.subtract(eye);
+        for (double along = 0.5, length = way.length(); hit == null && along < length; along += 0.5)
+            hit = aimed(eye.add(way.multiply(along / length)), 0.75, 4.2);
+        if (hit == null) return;
+        event.setCancelled();
+        int now = plugin.getServer().getTick();
+        Integer last = clicked.put(player.getName(), now);
+        if (last != null && now - last < 8) return;
+        if (halted()) board(player, hit.car(), hit.forward(), hit.right());
+        else plugin.hint(player, "car.MOVING");
+    }
+
+    private record Hit(int car, double forward, double right) {}
+
+    /** The car of a set on the line that a point is in, between two heights over its rails; null for none. */
+    private Hit aimed(Vector3 point, double low, double high) {
         for (int car = 0; car < place.cars(); car++) {
             CarPath.Pose pose = poseOf(car);
-            double dx = block.getFloorX() + 0.5 - pose.x(), dz = block.getFloorZ() + 0.5 - pose.z();
+            double dx = point.x - pose.x(), dz = point.z - pose.z();
             double forward = dx * pose.dx() + dz * pose.dz(), right = dz * pose.dx() - dx * pose.dz();
-            if (Math.abs(forward) > body.length / 2.0 || Math.abs(right) > 1.6
-                    || Math.abs(block.getFloorY() - pose.y() - pose.slope() * forward) > 2) continue;
-            event.setCancelled();
-            int now = plugin.getServer().getTick();
-            Integer last = clicked.put(player.getName(), now);
-            if (last == null || now - last >= 8) board(player, car, forward, right);
-            return;
+            double height = point.y - pose.y() - pose.slope() * forward;
+            if (Math.abs(forward) <= body.length / 2.0 && Math.abs(right) <= 1.6 && height >= low && height <= high)
+                return new Hit(car, forward, right);
         }
+        return null;
     }
 
     private void board(Player player, int car, double forward, double right) {
@@ -1127,6 +1160,8 @@ final class StandingCar implements Listener {
         if (!place.shell()) return Result.NOT_SHELL;
         if (!loaded(level, cells.keySet())) return Result.NOT_LOADED;
         if (open != 0) doors(0, false);
+        // Water or anything else that got in would stop the look at the ground halfway, and the rails with it.
+        if (foreign(level)) return Result.NOT_FREE;
         Place from = place;
         Track.Side heading = from.heading();
         int length = body.length * from.cars();
@@ -1158,6 +1193,18 @@ final class StandingCar implements Listener {
         hide();
         refresh();
         return Result.TURNED;
+    }
+
+    /** Whether something that is not the set's own lies in the room above its floor. */
+    private boolean foreign(Level level) {
+        for (var entry : cells.entrySet()) {
+            Track.Pos pos = entry.getKey();
+            if (pos.y() == place.origin().y()) continue;
+            int now = level.getBlockIdAt(pos.x(), pos.y(), pos.z());
+            if (now != Block.AIR && now != entry.getValue().id() && now != Block.BARRIER
+                    && !(now == Block.IRON_TRAPDOOR && cabDoorway().contains(pos))) return true;
+        }
+        return false;
     }
 
     /** Notes where everybody sits, counted in the car it is in, and holds them to their seats. */
@@ -1385,13 +1432,21 @@ final class StandingCar implements Listener {
                 : result == Result.NO_STOP && !moving ? "halt.noStop" : "car." + result.name());
     }
 
-    /** Somebody pressed to get up but is held, which is only on the way: they are told how or asked to wait. */
-    void keptSeated(CarSeat seat, Player player) {
+    /** Presses in a row that get somebody off a moving train, and the longest gap between two of them in ticks. */
+    private static final int JUMP_PRESSES = 3, JUMP_GAP = 60;
+
+    /**
+     * Somebody pressed to get up on the way. They are held, and told how many more presses will get them off anyway;
+     * true on the last of them. One press by accident does nothing.
+     */
+    boolean insists(CarSeat seat, Player player) {
         int now = plugin.getServer().getTick();
-        if (now - seat.answered < (seat.driver ? 20 : 100)) return;
+        seat.presses = seat.presses > 0 && now - seat.answered <= JUMP_GAP ? seat.presses + 1 : 1;
         seat.answered = now;
+        if (seat.presses >= JUMP_PRESSES) return true;
         plugin.hint(player, seat.driver ? "car.keepSeatedDriver"
-                : player.hasPermission("tokatrain.admin") ? "car.keepSeatedAdmin" : "car.keepSeated");
+                : player.hasPermission("tokatrain.admin") ? "car.keepSeatedAdmin" : "car.keepSeated", JUMP_PRESSES - seat.presses);
+        return false;
     }
 
     /** Whether the doors are the train's own: somebody is at the controls, or it is out on the line. */
@@ -1600,5 +1655,39 @@ final class StandingCar implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onExplode(EntityExplodeEvent event) {
         event.getBlockList().removeIf(this::part);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBlockExplode(cn.nukkit.event.block.BlockExplodeEvent event) {
+        event.getBlockList().removeIf(this::part);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBucket(cn.nukkit.event.player.PlayerBucketEmptyEvent event) {
+        if (part(event.getBlockClicked())) event.setCancelled();
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onFlow(cn.nukkit.event.block.LiquidFlowEvent event) {
+        if (part(event.getTo())) event.setCancelled();
+    }
+
+    /** Neither the arm of a piston nor what it moves may end up in the set, and nothing of the set is moved. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPiston(cn.nukkit.event.block.BlockPistonEvent event) {
+        var way = event.isExtending() ? event.getDirection() : event.getDirection().getOpposite();
+        if (event.isExtending() && part(event.getBlock().getSide(event.getDirection()))
+                || event.getDestroyedBlocks().stream().anyMatch(this::part)
+                || event.getBlocks().stream().anyMatch(block -> part(block) || part(block.getSide(way))))
+            event.setCancelled();
+    }
+
+    @EventHandler
+    public void onPower(cn.nukkit.event.block.BlockRedstoneEvent event) {
+        // The trapdoor changes after this is told, so it is looked at a tick later.
+        if (part(event.getBlock()) && drive == null)
+            plugin.getServer().getScheduler().scheduleDelayedTask(plugin, () -> {
+                if (place != null && drive == null) cabDoor(level());
+            }, 1);
     }
 }
