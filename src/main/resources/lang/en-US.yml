@@ -1,6 +1,11 @@
 help:
   user:
     - "§e=== Trains ==="
+    - "§7Boarding: right-click a door to open it, a seat or the aisle to sit; sneak to stand when stopped."
+    - "§7To get off while moving: sneak 3 times in a row (a driver leaving brakes the train)."
+    - "§7Driving: sit in the driver seat. Hotbar §f1§7 stop at a station, §f2§7 brake, §f3§7 coast, §f4§7 power (depart)."
+    - "§7Hotbar §f5, 6§7 doors or equipment, §f7§7 desk, §f8§7 change ends (single-cab cars), §f9§7 emergency brake."
+    - "§7Switches: click the switch sign or lever to throw it; it locks while a train is near or on it."
   admin:
     - "§e/train place [cars] [model] §7- §bPlace a set on the rail at your feet"
     - "§e/train list §7- §bList the sets and their numbers"
@@ -331,8 +336,8 @@ switch:
     toward: "to ${0}"
 facility:
   name: "Train facilities"
-  guide: "Line 1 train, line 2 the function; there is the switch.\n\nSwitch: line 2 switch, then a space and a name if you like; line 3 where it leads now, line 4 where it leads once thrown.\nAn administrator stands on the switch, enters /train switch add and right clicks the sign and the lever.\nClick the sign or the lever to throw it; it is locked while a train is close or on it."
-  refused: "§cLine 2 must be switch (a name may follow after a space), line 3 where it leads now, line 4 where it leads once thrown; no commas in the text."
+  guide: "Type the sign in Latin letters; once made, its face is shown in the server language.\nLine 1 train, line 2 switch, then a space and an optional name, e.g. switch ximen-n.\nLine 3 is where it leads now, line 4 where it leads once thrown.\nWords for directions: n, s, e, w, main, branch, siding, depot, yard; any other text is shown as written.\nAn administrator stands on the switch, types /train switch add, then right-clicks the sign and the lever.\nClick the sign or the lever to throw it; it locks while a train is near or on it."
+  refused: "§cLine 2 is switch (a space and a name may follow), line 3 where it leads now, line 4 where it leads once thrown; no commas."
   noService: "§eThis tokaSigns has no train facility signs; switches only work by lever."
 registration:
   cart:

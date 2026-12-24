@@ -1,12 +1,12 @@
 # tokaTrain
 
-礦車列車插件：多節礦車串成一列，用告示牌呼叫，也可錄製固定路線定時發車。
+列車插件，分兩種：`/cart` 的礦車列車用告示牌呼叫，也可錄製固定路線定時發車；`/train` 的車組放在軌道上，可上車、駕駛與併結。
 
 車型圖片、各狀態可做的事與目前限制見 [docs/cars.md](docs/cars.md)。道岔、呼叫牌與併結的圖解見 [docs/guide.md](docs/guide.md)。
 
 ## 主要功能
 
-- **列車**：可設定節數，車廂固定間距一起行駛。列車由插件驅動，不使用原版礦車物理，也不會存進世界。
+- **礦車列車**：可設定節數，車廂固定間距一起行駛。列車由插件驅動，不使用原版礦車物理，也不會存進世界。
 - **呼叫告示牌**：與其他功能牌相同，由 tokaSigns 建立與管理。第 1 行 `cart`、第 2 行節數、第 3 行開往方向（`N`、`S`、`E`、`W`，可空）、第 4 行路線名稱（可空）。列車從站外沿鐵軌開進停靠位置（預設 32 格，`approach-distance`；鐵軌不夠長時從較近處出發）；站上已有車或車正在進站時不再產生。也可用 `/sign set cart 3,N`。
 - **方向**：第 3 行優先；空白時，軌道只通一邊就往那邊，否則往點牌者面向的方向，面向與軌道垂直時往遠離點牌者的一端。
 - **車站（充能鐵軌）**：連續的充能鐵軌就是車站範圍，呼叫的車讓列車中點停在這段中央。沒通電就停著，通電就發車；常通電則照一般停站秒數。沿途其他沒通電的充能鐵軌同樣會讓車停下。
@@ -68,8 +68,6 @@
 展示車廂在 20 TPS 時最高時速 80 公里。速度依軌跡長度計算，彎道、坡頂與坡底會提前減速，車尾通過後可再加速。軌道末端自動停車，前方區塊未載入時會停等。
 
 全服速限由 `config.yml` 的 `max-speed` 設定，範圍為 1 至 80 km/h。一般礦車列車仍依 `speed` 行駛，也受全服速限限制。
-
-### 車型
 
 ### 工程車
 
@@ -135,7 +133,7 @@ seat-height: 1.5
 
 `pantograph` 控制集電弓，`click-doors` 控制點擊開門（有人坐在駕駛座或列車在線上時，車門由列車接管，點門打不開），`door-seconds` 設定點擊開門後的關門秒數，範圍 0 至 3600，0 表示不自動關門。`seat-height` 設定座位高度，範圍 1 至 2 格。省略這四項時沿用全服設定。
 
-`/cart list` 列出所有車組與編號。開關門、發車、停靠、換端、退回、併結、解編與收回可在指令最後加編號，例如 `/train remove 2`、`/train open left 2`，主控台也能用；不加編號只找身邊 16 格內的車組。管理選單的「車組管理」提供相同操作，`status.json` 的 `sets` 列出車組。
+`/train list` 列出所有車組與編號。開關門、發車、停靠、換端、退回、併結、解編與收回可在指令最後加編號，例如 `/train remove 2`、`/train open left 2`，主控台也能用；不加編號只找身邊 16 格內的車組。管理選單的「車組管理」提供相同操作，`status.json` 的 `sets` 列出車組。
 
 從 `/train admin` 開啟 `/train place`，選擇車型並輸入節數。也可用 `/train place 3 metro` 放置三節都市列車。省略車型時使用預設車型。車組保存車型 ID，舊車組使用 `standard`。缺少指定車種時保留車組存檔，暫停發車。執行 `/train reload` 後，全服速限立即生效，車型參數於下一次從停靠位置發車時套用。
 
@@ -178,13 +176,16 @@ seat-height: 1.5
 | `/train switch add [編號]`、`remove <編號>`、`list` | 登記、移除、列出道岔，見[道岔](#道岔) | `tokatrain.admin` |
 | `/train build …` | 鋪軌輔助，見下節 | `tokatrain.admin` |
 | `/train admin`、`reload` | 管理視窗、重新讀取 | `tokatrain.admin` |
+| `/train help [頁碼]` | 上下車、駕駛與道岔說明 | `tokatrain.use` |
 | `/cart help`、`list` | 說明；路線與行駛中的礦車列車 | `tokatrain.use` |
 | `/cart bind` | 指定告示牌停靠位置 | `tokatrain.admin` |
 | `/cart record start <名稱> [free]`、`stop <秒>`、`save`、`cancel` | 錄製路線 | `tokatrain.admin` |
 | `/cart run <路線> [節數]`、`schedule <路線> <秒\|off> [節數]` | 發車、定時發車 | `tokatrain.admin` |
 | `/cart info`、`rename`、`delete`、`status`、`clear` | 路線管理與狀態 | `tokatrain.admin` |
 
-建立呼叫告示牌需要 `tokaSigns.type.51`，遊戲內教學在 `/sign guide`。
+建立呼叫告示牌需要 `tokaSigns.type.51`；道岔告示牌的權限是 `tokaSigns.type.<ID>`（預設只有 OP，ID 見 tokaSigns 的 `types.yml`）。遊戲內教學在 `/sign guide`。
+
+Tab 會補全子指令、車型與路線名稱。
 
 ## 道岔
 
@@ -253,8 +254,6 @@ seat-height: 1.5
 - 只在已載入的區塊行駛。
 - 臨時呼叫的列車依行駛當下的岔道方向；錄製的路線依錄製時走過的方向。
 - 尚無乘車券。
-
-刪除路線或車廂時，補齊只列 `delete`，`remove` 仍可手動輸入。`show` 與 `place` 的車廂預覽行為不同。
 
 ## 依賴
 
