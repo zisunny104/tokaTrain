@@ -356,7 +356,11 @@ public final class Main extends PluginBase {
         }
         // By number or from the console there is nothing to see, so it is said.
         if (result == StandingCar.Result.OK && (named || !(sender instanceof Player))) tell(sender, "car.done");
-        else tell(sender, "car." + result.name());
+        else if (result == StandingCar.Result.NO_STRAIGHT || result == StandingCar.Result.SHORT_STATION) {
+            // Only placing gives these two, so the set asked for is the one in the arguments.
+            int each = models.entries().get(args.length > 3 ? args[3].toLowerCase(Locale.ROOT) : models.defaultId()).body().length;
+            tell(sender, "car." + result.name(), each, each * (args.length > 2 ? Integer.parseInt(args[2]) : 1));
+        } else tell(sender, "car." + result.name());
     }
 
     private void listCars(CommandSender sender) {

@@ -1,6 +1,6 @@
 help:
   user:
-    - "§e=== 礦車 ==="
+    - "§e=== 列車 ==="
     - "§7右鍵 §f[礦車] §7告示牌呼叫列車；潛行下車。"
     - "§e/train list §7- §b查看路線與行駛中的列車"
   admin:
@@ -16,9 +16,9 @@ help:
     - "§e/train schedule <路線> <秒|off> [節數] §7- §b定時發車"
     - "§e/train delete <路線> §7- §b刪除路線"
     - "§e/train car list §7- §b列出車組與編號"
-    - "§e/train car place [n]|open left|right|both|front|rear|start|stop|turn|back|close|couple|uncouple|delete §7- §b試做車廂（面向車身方向；place 後可加節數）"
+    - "§e/train car place [n]|open left|right|both|front|rear|start|stop|turn|back|close|couple|uncouple|delete §7- §b車組（面向車身方向；place 後可加節數）"
     - "§7車組操作可在最後加編號（主控台可用）；不加編號只找身邊 16 格內的車組"
-    - "§e/train car show [節數] §7- §b實體外觀的車廂（可走進去，開關門與收掉同上）"
+    - "§e/train car show [節數] §7- §b實體外觀的車廂（可走進去，開關門與收回同上）"
     - "§e/train build start §7- §b站在平直軌道上、面向延伸方向開始（照腳下斷面鋪）"
     - "§e/train build straight [格] §7- §b直行（只有您看得到預覽）"
     - "§e/train build left|right [大小] §7- §b緩入緩出的 90 度大彎（預設 32，最小 25）"
@@ -28,7 +28,7 @@ help:
     - "§e/train build pick §7- §b破壞＝起點、點擊＝終點，自動算路徑"
     - "§e/train build to §7- §bstart 之後走到終點、面向行進方向輸入，自動算出路徑"
     - "§e/train build back|confirm|cancel|undo §7- §b退一步／建造／放棄／復原上次建造"
-    - "§e/train clear|reload §7- §b收回所有列車／重新讀取"
+    - "§e/train clear|reload §7- §b收回所有礦車列車（不含車組）／重新讀取"
 side:
   NORTH: "北"
   SOUTH: "南"
@@ -152,10 +152,12 @@ status:
   openRight: "§b列車停靠中 §a右側車門開啟 §7（面向車頭）"
   openBoth: "§b列車停靠中 §a兩側車門開啟"
   driving: "§e列車行駛中 §7請勿起身"
-  stopping: "§6即將停車"
+  stopping: "§6即將停靠"
   halted: "§c列車暫停行駛"
   openEnd: " §a端門開啟"
 line:
+  equipmentKeys: "§71停靠 2煞車 3惰行 4加速 5${0} 6${1} 7駕駛台 8換端 9制動"
+  equipmentKeysTwin: "§71停靠 2煞車 3惰行 4加速 5${0} 6${1} 7駕駛台 9制動"
   parked: "§b已停妥 §a第 4 格加速即發車"
   halted: "§c暫停中（${0}）§a4 續行 §e1 停靠"
   parking: "§6到下一個可停處停靠"
@@ -194,7 +196,7 @@ desk:
   depart: "發車"
   park: "在此停靠"
   ends: "開／關端門"
-  stop: "到下一個可停處停車"
+  stop: "到下一個可停處停靠"
   keep: "繼續行駛"
   running: "行駛中。"
   title: "駕駛台"
@@ -208,11 +210,12 @@ desk:
 set:
   line: "#${0} ${1} ${2} 節 · ${3} ${4} ${5} ${6} · ${7}"
   plain: "一般車廂"
-  parked: "停放"
-  parkedOpen: "停放，車門開啟"
+  parked: "停靠"
+  parkedOpen: "停靠，車門開啟"
   running: "行駛中"
-  halted: "線上臨停"
+  halted: "線上暫停"
 car:
+  seatsFull: "§c座位已滿。"
   COUPLED: "§a已併結。"
   UNCOUPLED: "§a已解編。"
   NOT_ADJACENT: "§c旁邊沒有可併結的車組（需在同一直線、車端相鄰）。"
@@ -242,7 +245,7 @@ car:
   PARKED: "§e列車已停靠。"
   parking: "§6將在下一個可停處停靠。"
   parkCancelled: "§e已取消停靠，繼續手動駕駛。"
-  halted: "§e列車臨時停車，車門不開。"
+  halted: "§e列車暫停，車門不開。"
   deskChanged: "§e列車狀態已改變，請重新開啟駕駛台。"
   keepSeatedDriver: "§e列車行駛中，停車後即可起身（第 2 格煞車）。§7（再潛行 ${0} 次強制下車）"
   NOT_SHELL: "§c只有 /train car show 的車廂可以行駛。"
@@ -252,12 +255,12 @@ car:
   arrived: "§a列車到站，下車請按潛行起身。"
   keepSeated: "§e列車行駛中，請勿離開座位。§7（再潛行 ${0} 次強制下車）"
   EXISTS: "§c已經有一節車了，先 /train car delete。"
-  NONE: "§c目前沒有車廂。"
-  NO_STRAIGHT: "§c從腳下往前要有 13 格直線鐵軌。"
+  NONE: "§c目前沒有車組。"
+  NO_STRAIGHT: "§c從腳下往前要有 ${1} 格直線鐵軌。"
   NOT_FREE: "§c車廂範圍內有方塊，請清空寬 3 的空間（鐵軌以上高 3 格）。"
   NOT_LOADED: "§c車廂所在區塊未載入。"
   NO_ENTITY: "§c實體尚未註冊，需要重啟伺服器。"
-  SHORT_STATION: "§e已放置，車站比列車短（每節 13 格），超出的部分在站外。"
+  SHORT_STATION: "§e已放置，車站比列車短（每節 ${0} 格），超出的部分在站外。"
 equipment:
   changed: "${0}"
   'off': "關閉"
@@ -320,7 +323,7 @@ management:
   close: 關閉
   previous: 上一頁
   next: 下一頁
-  overviewBody: "版本 ${0}\n路線 ${1} 條\n行駛中的礦車列車 ${2} 列\n車廂組 ${3} 組"
+  overviewBody: "版本 ${0}\n路線 ${1} 條\n行駛中的礦車列車 ${2} 列\n車組 ${3} 組"
   run: 立即發車
   schedule: 排程設定
   rename: 重新命名

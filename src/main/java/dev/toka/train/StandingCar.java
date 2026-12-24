@@ -1003,7 +1003,7 @@ final class StandingCar implements Listener {
                         && (!free.driver() || ahead == null && driver() == null),
                 chair, car, forward, right);
         if (spot == null) {
-            plugin.hint(player, "car.NO_SEAT");
+            plugin.hint(player, "car.seatsFull");
             return;
         }
         CarPath.Pose pose = poseOf(spot.car());
@@ -1046,7 +1046,7 @@ final class StandingCar implements Listener {
     private String keys(String original) {
         String twin = trainTwin() ? "Twin" : "";
         if (controls().actions().isEmpty()) return plugin.text(original + twin);
-        return plugin.text("desk.equipmentKeys" + twin, plugin.text("slot." + shortcut(4)), plugin.text("slot." + shortcut(5)));
+        return plugin.text((original.equals("line.keys") ? "line.equipmentKeys" : "desk.equipmentKeys") + twin, plugin.text("slot." + shortcut(4)), plugin.text("slot." + shortcut(5)));
     }
 
     private void operate(Player player, String action) {
@@ -1095,7 +1095,7 @@ final class StandingCar implements Listener {
         for (String key : config.actions()) result.add("@"+key);
         result.add("@reset");
         for (String key : base)
-            if (!key.equals("ends") && (config.doors() || !java.util.Set.of("left","right","both","close").contains(key))) result.add(key);
+            if (!key.equals("ends") && (units().stream().anyMatch(set -> set.controls().doors()) || !java.util.Set.of("left","right","both","close").contains(key))) result.add(key);
         return result.toArray(String[]::new);
     }
 
@@ -1179,7 +1179,7 @@ final class StandingCar implements Listener {
 
     /** Opens both end doors, or shuts them if one is open. */
     private Result ends() {
-        boolean open = (this.open & 12) == 0;
+        boolean open = ((leader().open & 4) | (last().open & 8)) == 0;
         Result result = doors(CarLayout.FRONT_DOOR, open);
         return result != Result.OK ? result : doors(CarLayout.REAR_DOOR, open);
     }
@@ -1354,16 +1354,16 @@ final class StandingCar implements Listener {
     Result couple(StandingCar other) {
         StandingCar mine = leader(), theirs = other.leader();
         if (mine == theirs) return Result.NOT_ADJACENT;
-        for (StandingCar set : new StandingCar[]{mine, theirs})
-            for (StandingCar unit : set.units()) {
-                Result result = unit.mayTurn();
-                if (result != null) return result;
-            }
         Place a = mine.place, b = theirs.place;
         if (!a.world().equals(b.world()) || a.origin().y() != b.origin().y()) return Result.NOT_ADJACENT;
         int met = Coupling.meets(a.origin(), a.heading(), mine.trainLength(), b.origin(), b.heading(), theirs.trainLength());
         if (met == 0) return Result.NOT_ADJACENT;
         boolean opposite = a.heading() != b.heading(), theirsBehind = met > 0;
+        for (StandingCar set : new StandingCar[]{mine, theirs})
+            for (StandingCar unit : set.units()) {
+                Result result = unit.mayTurn();
+                if (result != null) return result;
+            }
         var all = new java.util.ArrayList<>(mine.units());
         all.addAll(theirs.units());
         // The cars run along one path, which spaces them by one length.
@@ -1784,7 +1784,8 @@ final class StandingCar implements Listener {
 
     /** Whether the doors are the train's own: somebody is at the controls, or it is out on the line. */
     private boolean doorsTaken() {
-        return drive != null || seats.stream().anyMatch(seat -> !seat.closed && seat.driver && !seat.getPassengers().isEmpty());
+        return drive != null || units().stream().flatMap(set -> set.seats.stream())
+                .anyMatch(seat -> !seat.closed && seat.driver && !seat.getPassengers().isEmpty());
     }
 
     private void clickDoor(Player player, int side) {
@@ -1803,7 +1804,7 @@ final class StandingCar implements Listener {
     private void shutLater(int side, int change, int ticks) {
         plugin.getServer().getScheduler().scheduleDelayedTask(plugin, () -> {
             if (place == null || change != doorChange[CarLayout.doorBit(side)]) return;
-            if (blocked(side)) shutLater(side, change, 20);
+            if (units().stream().anyMatch(set -> set.blocked(side))) shutLater(side, change, 20);
             else doors(side, false);
         }, ticks);
     }
