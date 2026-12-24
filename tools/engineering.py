@@ -55,7 +55,8 @@ def export(id, name, mt):
     slots=('lift','boom') if mt else ('left','right')
     data['train.yml']=f"""id: {id}
 uuid: {uid('model')}
-version: 1.0.1
+version: 1.0.2
+{'double-cab: false' if mt else 'double-cab: true'}
 format: 1
 name: {name}
 body: {'standard' if mt else 'service'}
@@ -73,7 +74,7 @@ controls:
 """.encode()
     data['seats.yml']=b'rows: [5, 7]\n'
     data['doors.yml']=b'{}\n'
-    write('manifest.json',dict(format_version=2,header=dict(name=name,description='tokaTrain',uuid=uid('pack'),version=[1,0,1],min_engine_version=[1,20,0]),modules=[dict(type='resources',uuid=uid('module'),version=[1,0,1])]))
+    write('manifest.json',dict(format_version=2,header=dict(name=name,description='tokaTrain',uuid=uid('pack'),version=[1,0,2],min_engine_version=[1,20,0]),modules=[dict(type='resources',uuid=uid('module'),version=[1,0,2])]))
     tex=Image.new('RGBA',(64,64))
     for i,c in enumerate(m.colors):
         x,y=i%4*16,i//4*16
@@ -133,15 +134,15 @@ controls:
                     if 22.29<=abs(x)<=23 and Y<=21:continue
                     k=m.B.get((c,x,X,y,Y,z,Z),k)
                     if z>=-39 and Z<=39 and y>=32:k='lift'
-                    if c==9 and y==42:
-                        cube('flash',9,x-0.1,X+0.1,y,Y+0.1,z-0.1,Z+0.1)
-                        c=13
                     if c==5 and y==23:
                         cube('lift',5,x,X,20,32,z,Z)
                 else:
                     if c in (8,11) and y<=-9:k='sensor'
                     if c==11:c=4
                     if c==12 and y>=42:c=3
+                if c==9 and y>=42:
+                    cube('flash',10,x-0.1,X+0.1,y,Y+0.1,z-0.1,Z+0.1)
+                    c=15
                 if c==12 and k=='root':k='glass'
                 cube(k,c,x,X,y,Y,z,Z)
             cube('root',3,11,20,0,7,-70,-58)
@@ -152,11 +153,21 @@ controls:
             for a in (-18,12):
                 cube('lamps',11,a,a+6,10,12,-94,-93)
             if not mt:
-                cube('flash',9,-3,3,46,48,2,7)
                 for x in (-5,4):cube('bow',6,x,x+1,46,47,-14,11)
                 cube('bow',4,-12,12,46,48,-15,-13)
             else:
                 cube('root',6,-6,6,41,42,-80,-75)
+        # A desk at the other end too: the one at the head, turned about.
+        if not mt and v!=4:
+            for c,x,X,y,Y,z,Z in ((3,11,20,0,7,-70,-58),(12,11,20,7,9,-70,-58),(3,11,20,9,21,-59,-57),(6,10,20,0,14,-86,-77),(11,12,18,14,15,-84,-79)):
+                cube('root' if c!=12 else 'glass',c,-X,-x,y,Y,-Z,-z)
+            # A glazed partition between each cab and its door, with the way through in the middle.
+            for e in (-1,1):
+                z,Z=sorted((e*56,e*57))
+                for side in (-1,1):
+                    for c,x,X,y,Y in ((0,9,20,0,14),(2,8,9,0,31),(0,19,20,14,31),(12,9,19,14,31),(0,8,20,31,36)):
+                        cube('root' if c!=12 else 'glass',c,*sorted((side*x,side*X)),y,Y,z,Z)
+                cube('root',0,-8,8,31,36,z,Z)
         bones=[]
         clean(groups)
         for k,items in groups.items():

@@ -41,10 +41,11 @@ final class TrainPacks {
     static void extract(Path root, File jar) throws IOException {
         String prefix = "trains/standard/resource_pack/";
         Path dest = root.resolve(prefix).normalize();
-        if (Files.exists(dest)) return;
-        Files.createDirectories(dest.getParent());
-        Path stage = Files.createTempDirectory(dest.getParent(), ".pack-");
         try (ZipFile zip = new ZipFile(jar)) {
+            // An installed standard pack stays, unless it is our own and older than the one in this jar.
+            if (Files.exists(dest) && !outdated(zip, prefix + "manifest.json", dest.resolve("manifest.json"))) return;
+            Files.createDirectories(dest.getParent());
+            Path stage = Files.createTempDirectory(dest.getParent(), ".pack-");
             for (var entry : Collections.list(zip.entries())) {
                 if (entry.isDirectory() || !entry.getName().startsWith(prefix)) continue;
                 Path file = stage.resolve(entry.getName().substring(prefix.length())).normalize();
@@ -52,9 +53,39 @@ final class TrainPacks {
                 Files.createDirectories(file.getParent());
                 try (var input = zip.getInputStream(entry)) { Files.copy(input, file); }
             }
+            if (!Files.isRegularFile(stage.resolve("manifest.json"))) throw new IOException("Missing standard manifest");
+            if (Files.exists(dest)) {
+                // Only the last one is kept aside.
+                Path previous = dest.resolveSibling(dest.getFileName() + ".previous");
+                if (Files.exists(previous))
+                    try (var walk = Files.walk(previous)) {
+                        for (Path file : walk.sorted(Comparator.reverseOrder()).toList()) Files.delete(file);
+                    }
+                Files.move(dest, previous);
+            }
+            Files.move(stage, dest, StandardCopyOption.ATOMIC_MOVE);
         }
-        if (!Files.isRegularFile(stage.resolve("manifest.json"))) throw new IOException("Missing standard manifest");
-        Files.move(stage, dest, StandardCopyOption.ATOMIC_MOVE);
+    }
+
+    private static boolean outdated(ZipFile zip, String bundled, Path installed) throws IOException {
+        var entry = zip.getEntry(bundled);
+        if (entry == null || !Files.isRegularFile(installed)) return false;
+        String ours;
+        try (var input = zip.getInputStream(entry)) { ours = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8); }
+        String theirs = Files.readString(installed);
+        return header(theirs, "uuid").equals(header(ours, "uuid")) && Arrays.compare(version(theirs), version(ours)) < 0;
+    }
+
+    /** The first value of a key in a manifest, which is the header's. */
+    private static String header(String manifest, String key) {
+        var found = java.util.regex.Pattern.compile("\"" + key + "\"\\s*:\\s*(\\[[^\\]]*\\]|\"[^\"]*\")").matcher(manifest);
+        return found.find() ? found.group(1).replaceAll("\\s", "") : "";
+    }
+
+    /** A manifest version, which may start with a zero, as its three numbers. */
+    private static int[] version(String manifest) {
+        return Arrays.stream(header(manifest, "version").split("\\D+")).filter(part -> !part.isEmpty())
+                .mapToInt(Integer::parseInt).toArray();
     }
 
     static Path archive(Path resources, Path cache) throws IOException {

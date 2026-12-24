@@ -12,14 +12,14 @@ import org.yaml.snakeyaml.constructor.SafeConstructor;
 record TrainModels(int maximum, String defaultId, Map<String, Model> entries) {
     record Model(String id, String name, double speed, double acceleration, double braking,
                  CarBody body, Boolean pantograph, Boolean clickDoors, Integer doorSeconds, Double seatHeight,
-                 String entity, Set<Integer> rows, PackInstaller.Identity identity, Equipment controls, Integer carCap) {
+                 String entity, Set<Integer> rows, PackInstaller.Identity identity, Equipment controls, Integer carCap, Boolean doubleCab) {
         boolean availableRow(int row) { return rows == null || rows.contains(row); }
         Model(String id, String name, double speed, double acceleration, double braking) {
-            this(id, name, speed, acceleration, braking, CarBody.STANDARD, null, null, null, null, "toka:car", null, PackInstaller.identity(id, Map.of()), Equipment.DEFAULT, null);
+            this(id, name, speed, acceleration, braking, CarBody.STANDARD, null, null, null, null, "toka:car", null, PackInstaller.identity(id, Map.of()), Equipment.DEFAULT, null, null);
         }
 
         Model withBody(CarBody fixed) {
-            return new Model(id, name, speed, acceleration, braking, fixed, pantograph, clickDoors, doorSeconds, seatHeight, entity, rows, identity, controls, carCap);
+            return new Model(id, name, speed, acceleration, braking, fixed, pantograph, clickDoors, doorSeconds, seatHeight, entity, rows, identity, controls, carCap, doubleCab);
         }
         /** The most cars of this model in one set, never more than the server allows. */
         int maxCars(int server) { return carCap == null ? server : Math.min(server, carCap); }
@@ -90,7 +90,7 @@ record TrainModels(int maximum, String defaultId, Map<String, Model> entries) {
         return new Model(id, name, number(data, "max-speed", 1, 500),
                 number(data, "acceleration", 0.2, 5), number(data, "braking", 0.2, 5), body,
                 flag(data, "pantograph"), flag(data, "click-doors"), seconds,
-                data.containsKey("seat-height") ? number(data, "seat-height", 1, 2) : null, entity, rows, PackInstaller.identity(id, data), Equipment.read(data), carCap);
+                data.containsKey("seat-height") ? number(data, "seat-height", 1, 2) : null, entity, rows, PackInstaller.identity(id, data), Equipment.read(data), carCap, flag(data, "double-cab"));
     }
 
     static TrainModels load(Path folder, Consumer<String> warn) throws IOException {

@@ -20,6 +20,8 @@ public class CarModel extends Entity implements CustomEntity {
     static final int FRONT = 4, BACK = 5;
     /** Added to a door state: the car with the driver's place, its front toward the head of the set. */
     static final int HEAD = 6;
+    /** A door state on the standard body, or the long one, with a desk at both ends: a car on its own. */
+    static final int TWIN = 28, LONG_TWIN = 32;
     static final int PANTOGRAPH = 10;
     /** The two set ends with their end door open. */
     static final int FRONT_OPEN = 11, BACK_OPEN = 12;

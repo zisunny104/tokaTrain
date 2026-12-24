@@ -91,11 +91,17 @@ final class CarLayout {
     }
 
     static List<Spot> spots(Track.Side heading, int cars, CarBody body) {
+        return spots(heading, cars, body, false);
+    }
+
+    static List<Spot> spots(Track.Side heading, int cars, CarBody body, boolean doubleCab) {
         Track.Side right = right(heading);
         List<Spot> spots = new ArrayList<>();
-        for (Cell cell : cells(heading, cars, body)) {
+        for (Cell cell : cells(heading, cars, body, doubleCab)) {
             if (!bench(cell) || cell.y() != 1) continue;
             int along = cell.x() * heading.dx + cell.z() * heading.dz, across = cell.x() * right.dx + cell.z() * right.dz;
+            // The chair at the far desk is the driver's, not a passenger's.
+            if (doubleCab && along == body.length * cars - 3 && across == -1) continue;
             int car = along / body.length;
             spots.add(new Spot(car, car * body.length + body.length / 2 - along, -across, along == 2 && across == 1, body.length));
         }
@@ -145,6 +151,11 @@ final class CarLayout {
     }
 
     static List<Cell> cells(Track.Side heading, int cars, CarBody body) {
+        return cells(heading, cars, body, false);
+    }
+
+    /** @param doubleCab whether the far end has a driver's place too, the head one turned about */
+    static List<Cell> cells(Track.Side heading, int cars, CarBody body, boolean doubleCab) {
         Track.Side right = right(heading);
         List<Cell> cells = new ArrayList<>();
         for (int step = 0; step < body.length * cars; step++) {
@@ -165,6 +176,9 @@ final class CarLayout {
                         // Forward is against the heading, so the driver's left is the right of the heading.
                         if (step == 1 && across == 1) cells.add(new Cell(x, y, z, CONCRETE, BLACK, 0));
                         else cells.add(new Cell(x, y, z, SEAT, back(heading), 0));
+                    } else if (y == 1 && doubleCab && body.length * cars - 1 - step <= 2) {
+                        if (body.length * cars - 1 - step == 1 && across == -1) cells.add(new Cell(x, y, z, CONCRETE, BLACK, 0));
+                        else cells.add(new Cell(x, y, z, SEAT, back(heading.opposite()), 0));
                     } else if (y == 1) cells.add(new Cell(x, y, z, SEAT, back(outward), 0));
                     else cells.add(new Cell(x, y, z, WINDOW, panel(outward), 0));
                 }

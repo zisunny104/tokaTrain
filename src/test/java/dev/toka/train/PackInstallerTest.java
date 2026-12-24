@@ -80,4 +80,23 @@ public class PackInstallerTest {
         assertThrows(IOException.class,()->add("demo",uuid,3));
         assertTrue(Files.readString(file).endsWith("# local"));
     }
+    @Test public void anOlderStandardPackIsReplacedAndKeptAside() throws Exception {
+        var root = java.nio.file.Files.createTempDirectory("standard");
+        var jar = root.resolve("plugin.jar");
+        try (var out = new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(jar))) {
+            out.putNextEntry(new java.util.zip.ZipEntry("trains/standard/resource_pack/manifest.json"));
+            out.write("{\"header\":{\"uuid\":\"a\",\"version\":[0,22,0]}}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+        var installed = root.resolve("trains/standard/resource_pack");
+        java.nio.file.Files.createDirectories(installed);
+        String old = "{\"header\": {\"uuid\": \"a\", \"version\": [\n 0,\n 21,\n 0\n ]}}";
+        java.nio.file.Files.writeString(installed.resolve("manifest.json"), old);
+        TrainPacks.extract(root, jar.toFile());
+        org.junit.Assert.assertTrue(java.nio.file.Files.readString(installed.resolve("manifest.json")).contains("22"));
+        org.junit.Assert.assertEquals(old, java.nio.file.Files.readString(installed.resolveSibling("resource_pack.previous").resolve("manifest.json")));
+        // Somebody's own pack, under another id, is left alone.
+        java.nio.file.Files.writeString(installed.resolve("manifest.json"), old.replace("\"a\"", "\"b\""));
+        TrainPacks.extract(root, jar.toFile());
+        org.junit.Assert.assertTrue(java.nio.file.Files.readString(installed.resolve("manifest.json")).contains("\"b\""));
+    }
 }

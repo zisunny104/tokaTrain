@@ -207,6 +207,8 @@ set:
   running: "行駛中"
   halted: "線上臨停"
 car:
+  driverTaken: "§e已經有人在駕駛了。"
+  walkOver: "§e到另一端的駕駛座坐下就能換端。"
   done: "§a已完成。"
   noSet: "§c沒有這個編號的車組，用 /train car list 查看。"
   noSets: "§7目前沒有車組。"

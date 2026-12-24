@@ -207,6 +207,8 @@ set:
   running: "running"
   halted: "halted on the line"
 car:
+  driverTaken: "§eSomebody is driving already."
+  walkOver: "§eSit at the desk at the other end to change ends."
   done: "§aDone."
   noSet: "§cNo set has that number, see /train car list."
   noSets: "§7There are no car sets."

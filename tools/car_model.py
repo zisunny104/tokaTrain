@@ -13,7 +13,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 PACK = Path(__file__).resolve().parent.parent / 'src/main/resources/assets/resource_pack'
-VERSION = [0, 21, 0]
+VERSION = [0, 22, 0]
 
 COLOURS = {
     'body': (214, 218, 222), 'stripe': (36, 84, 160), 'roof': (66, 70, 78), 'door': (224, 122, 40),
@@ -102,6 +102,16 @@ def cab():
         side('frame', 14, 18, 0, 5, -66, -62)
         side('seat', 11, 21, 5, 8, -70, -59)
         side('seat', 11, 21, 8, 21, -61, -58)
+    # a glazed partition before the first doors, with the way through in the middle
+    for sign in (-1, 1):
+        def panel(colour, x0, x1, y0, y1, z0=-58, z1=-56):
+            box(colour, *sorted((sign * x0, sign * x1)), y0, y1, z0, z1)
+        panel('body', 9, 22, 0, 14)
+        panel('frame', 8, 9, 0, 33)
+        panel('body', 21, 22, 14, 33)
+        panel('glass', 9, 21, 14, 33, -57.3, -56.7)
+        panel('body', 8, 22, 33, 40)
+    box('body', -8, 8, 33, 40, -58, -56)
     # the left of a model looking toward -z is +x
     box('frame', 10, 22, 0, 13, -88, -82)
     box('roof', 9, 22, 13, 15, -88, -79)
@@ -110,7 +120,7 @@ def cab():
     box('light', 19, 21, 15, 15.6, -84, -82)
 
 
-def car(open_right=False, open_left=False, head=False):
+def car(open_right=False, open_left=False, head=False, twin=False):
     cubes.clear()
     box('floor', -24, 24, -4, 0, -88, 88)
     box('frame', -21, 21, -9, -4, -94, 94)
@@ -121,8 +131,15 @@ def car(open_right=False, open_left=False, head=False):
     wall(-88, -56, 2, bench=not head)
     if head:
         cab()
+    if twin:
+        # a car on its own drives from either end: the same desk, turned about
+        start = len(cubes)
+        cab()
+        for i in range(start, len(cubes)):
+            colour, (x, y, z), (width, height, depth) = cubes[i]
+            cubes[i] = (colour, (-x - width, y, -z - depth), (width, height, depth))
     wall(-24, 24, 3)
-    wall(56, 88, 2)
+    wall(56, 88, 2, bench=not twin)
     doors(-56, open_right, open_left)
     doors(24, open_right, open_left)
     box('roof', -24, 24, 40, 44, -96, 96)
@@ -252,6 +269,11 @@ GEOMETRIES = {'closed': lambda: car(), 'left': lambda: car(open_left=True), 'rig
               'tail_open': lambda: cover('tail', shut=False), 'joint': joint}
 
 
+TWINS = {'twin': lambda: car(head=True, twin=True), 'twin_left': lambda: car(open_left=True, head=True, twin=True),
+         'twin_right': lambda: car(open_right=True, head=True, twin=True),
+         'twin_both': lambda: car(True, True, head=True, twin=True)}
+
+
 def long_body(build):
     """Add one block each side of the centre. Keep doors, bogies and end walls aligned."""
     def generate():
@@ -269,6 +291,10 @@ def long_body(build):
 
 for key, build in list(GEOMETRIES.items()):
     GEOMETRIES['long_' + key] = build if key in ('joint', 'pantograph') else long_body(build)
+# After the others, so that no earlier shape changes its number: 28 to 31, and 32 to 35 for the long car.
+GEOMETRIES.update(TWINS)
+for key, build in TWINS.items():
+    GEOMETRIES['long_' + key] = long_body(build)
 
 
 def uv(colour):
@@ -279,7 +305,7 @@ def uv(colour):
 def write(path, data):
     target = PACK / path
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(data, indent=1) + '\n', encoding='utf-8')
+    target.write_text(json.dumps(data, separators=(',', ':')) + '\n', encoding='utf-8')
 
 
 def pack():

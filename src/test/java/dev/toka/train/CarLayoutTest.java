@@ -16,6 +16,19 @@ public class CarLayoutTest {
         }
     }
 
+    @Test public void aSetWithTwoCabsIsTheSameFromEitherEnd() {
+        for (int cars = 1; cars <= 2; cars++) {
+            int length = CarBody.STANDARD.length * cars;
+            var from = new java.util.HashSet<String>();
+            for (var cell : CarLayout.cells(Track.Side.SOUTH, cars, CarBody.STANDARD, true))
+                if (cell.id() != 0) from.add(cell.x() + "," + cell.y() + "," + cell.z() + "," + cell.id());
+            var back = new java.util.HashSet<String>();
+            for (var cell : CarLayout.cells(Track.Side.NORTH, cars, CarBody.STANDARD, true))
+                if (cell.id() != 0) back.add(cell.x() + "," + cell.y() + "," + (cell.z() + length - 1) + "," + cell.id());
+            org.junit.Assert.assertEquals(from, back);
+        }
+    }
+
     @Test public void serviceBodyHasOneBlockDoors() {
         var cells = CarLayout.cells(Track.Side.SOUTH, 1, CarBody.SERVICE);
         assertEquals(java.util.List.of(3, 9), cells.stream().filter(c -> c.side() == 1 && c.y() == 1)
