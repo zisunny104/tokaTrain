@@ -145,6 +145,8 @@ final class StandingCar implements Listener {
     /** Hotbar slots, counted from 0, each with one job: park, the lever, the doors, the window, change ends, emergency. */
     private static final int PARK_SLOT = 0, BRAKE = 1, NEUTRAL = 2, POWER = 3, LEFT_DOORS = 4, RIGHT_DOORS = 5, DESK_SLOT = 6,
             TURN_SLOT = 7, EMERGENCY_SLOT = 8;
+    /** How many ticks a slot has to stay picked before it acts; the emergency brake does not wait as long. */
+    private static final int DWELL = 20, EMERGENCY_DWELL = 6;
     /** Who each desk form that is open belongs to. */
     private final Map<Integer, Desk> desks = new HashMap<>();
 
@@ -1064,8 +1066,13 @@ final class StandingCar implements Listener {
                 seat.aisle = new Vector3(chair.x() - right.dx + 0.5, chair.y(), chair.z() - right.dz + 0.5);
             } else if (driverSpot(new Track.Pos(seat.getFloorX(), seat.getFloorY(), seat.getFloorZ())) != 0) {
                 seat.close();
+            } else {
+                // The benches face the new head.
+                carry(seat, seat.x, seat.y, seat.z, yaw(place.heading().opposite()));
             }
         }
+        // The desk is at the other end now, maybe where somebody stands.
+        stepAside(level);
         hide();
         refresh();
         return Result.TURNED;
@@ -1387,19 +1394,24 @@ final class StandingCar implements Listener {
         int slot = event.getSlot();
         Player player = event.getPlayer();
         plugin.hotbar().showSoon(player);
+        // Every change of the selection starts the wait over, also one that comes back to the same slot.
+        int picked = ++seat.picked;
         if (slot == PARK_SLOT || slot >= LEFT_DOORS && slot <= TURN_SLOT || slot == POWER && !held()) {
             // Only where the selection stays: scrolling past does nothing.
-            plugin.getServer().getScheduler().scheduleDelayedTask(plugin, () -> use(player, seat, slot), 6);
+            plugin.getServer().getScheduler().scheduleDelayedTask(plugin, () -> {
+                if (picked == seat.picked) use(player, seat, slot);
+            }, DWELL);
             return;
         }
         if (slot == EMERGENCY_SLOT) {
             // Also only where the selection stays: the wheel goes round from the first slot to the last.
             plugin.getServer().getScheduler().scheduleDelayedTask(plugin, () -> {
-                if (!player.isOnline() || player.riding != seat || !seat.driver || seat.car != this || player.getInventory().getHeldItemIndex() != slot) return;
+                if (picked != seat.picked || !player.isOnline() || player.riding != seat || !seat.driver || seat.car != this
+                        || player.getInventory().getHeldItemIndex() != slot) return;
                 seat.emergency = true;
                 seat.notch = 0;
                 status();
-            }, 6);
+            }, EMERGENCY_DWELL);
             return;
         }
         // Taking hold of the lever again takes back a stop that was asked for.

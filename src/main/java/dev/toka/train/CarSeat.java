@@ -21,6 +21,8 @@ public final class CarSeat extends CarModel implements EntityRideable {
     private final float height;
     /** Whether this is the chair of the driver. */
     boolean driver;
+    /** Counts the changes of the held slot, so that a wait begun before the last one does nothing. */
+    int picked;
     /** The forward or back the rider is pressing, -1 to 1. */
     double lever;
     /** The step of the lever, -2 braking, 0 coasting, 2 power. */
