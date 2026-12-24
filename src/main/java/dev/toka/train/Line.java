@@ -26,6 +26,12 @@ final class Line {
         points.add(point);
     }
 
+    /** Forgets every point from that one on. */
+    void truncate(int size) {
+        points.subList(size, points.size()).clear();
+        distances.subList(size, distances.size()).clear();
+    }
+
     private static double sq(double v) {
         return v * v;
     }

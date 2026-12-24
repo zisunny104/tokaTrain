@@ -27,6 +27,9 @@ public final class Main extends PluginBase {
     int carSets() { return cars == null ? 0 : cars.count(); }
     Cars sets() { return cars; }
     private Signs signs;
+    private TurnoutControl switches;
+    Signs signs() { return signs; }
+    TurnoutControl switches() { return switches; }
     private Recorder recorder;
     private Cars cars;
     private DriverHotbar hotbar;
@@ -55,6 +58,7 @@ public final class Main extends PluginBase {
         registerCommand("cart", "tokatrain.use;tokatrain.admin", messages.text("registration.cart.description"), messages.text("registration.cart.usage"));
         routes = new Routes(new File(getDataFolder(), "routes.yml"));
         trains = new Trains(this);
+        switches = new TurnoutControl(this, new Turnouts(getDataFolder().toPath().resolve("switches.yml")));
         signs = new Signs(this);
         recorder = new Recorder(this);
         hotbar = new DriverHotbar(this);
@@ -66,6 +70,7 @@ public final class Main extends PluginBase {
         builder = new RailBuilder(this);
         getServer().getPluginManager().registerEvents(builder, this);
         getServer().getPluginManager().registerEvents(signs, this);
+        getServer().getPluginManager().registerEvents(switches, this);
         // tokaSigns may be enabled after this plugin: try once more when every plugin is up.
         if (!signs.register()) getServer().getScheduler().scheduleDelayedTask(this, () -> {
             if (!signs.register()) getLogger().warning(messages.text("sign.noService"));
@@ -86,6 +91,7 @@ public final class Main extends PluginBase {
         getServer().getScheduler().scheduleRepeatingTask(this, cars::refresh, 20);
         getServer().getScheduler().scheduleRepeatingTask(this, recorder::tick, 4);
         getServer().getScheduler().scheduleRepeatingTask(this, signs::poll, 5);
+        getServer().getScheduler().scheduleRepeatingTask(this, switches::tick, 5);
     }
 
     @Override
@@ -212,12 +218,15 @@ public final class Main extends PluginBase {
                     if (sender instanceof Player player) builder.command(player, args);
                     else tell(sender, "cmd.playerOnly");
                 }
+                case "switch" -> switches.command(sender, args);
                 case "reload" -> {
                     loadModels();
                     reloadConfig();
                     messages.language(getConfig().getString("language", "zh-TW"));
                     messages.reload();
                     routes.load();
+                    switches.reload();
+                    signs.relabel();
                     writeStatus();
                     tell(sender, "reloaded");
                 }
@@ -265,6 +274,7 @@ public final class Main extends PluginBase {
         json.put("time", java.time.Instant.now().toString());
         json.put("routes", routes.names().size());
         json.put("running", trains.count());
+        json.put("switches", switches.count());
         var sets = new java.util.ArrayList<java.util.Map<String, Object>>();
         for (int n : cars == null ? java.util.List.<Integer>of() : cars.numbers()) {
             var set = cars.numbered(n).summary();
@@ -380,15 +390,19 @@ public final class Main extends PluginBase {
             tell(sender, "cmd.playerOnly");
             return;
         }
+        Track.Pos rail = railUnder(player);
+        if (rail != null) signs.bind(player, rail);
+        tell(sender, rail != null ? "sign.bindNow" : "result.NO_RAIL");
+    }
+
+    /** The rail a player stands on, or null. */
+    static Track.Pos railUnder(Player player) {
         var rails = Trains.rails(player.getLevel());
         for (int down = 0; down <= 1; down++) {
             var pos = new Track.Pos(player.getFloorX(), player.getFloorY() - down, player.getFloorZ());
-            if (rails.shape(pos.x(), pos.y(), pos.z()) < 0) continue;
-            signs.bind(player, pos);
-            tell(sender, "sign.bindNow");
-            return;
+            if (rails.shape(pos.x(), pos.y(), pos.z()) >= 0) return pos;
         }
-        tell(sender, "result.NO_RAIL");
+        return null;
     }
 
     private void record(CommandSender sender, String[] args) {

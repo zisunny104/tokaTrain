@@ -69,6 +69,18 @@ final class Track {
         return null;
     }
 
+    /** On how many sides a rail lies next to this one, up or down a step included, joined or not: 3 make a switch. */
+    static int around(Rails rails, Pos at) {
+        int sides = 0;
+        for (Side side : Side.values())
+            for (int y = at.y() - 1; y <= at.y() + 1; y++)
+                if (rails.shape(at.x() + side.dx, y, at.z() + side.dz) >= 0) {
+                    sides++;
+                    break;
+                }
+        return sides;
+    }
+
     static List<Pos> neighbours(Rails rails, Pos at) {
         List<Pos> found = new ArrayList<>(2);
         for (Side side : Side.values()) {

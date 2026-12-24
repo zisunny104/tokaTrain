@@ -265,4 +265,56 @@ public class DriveTest {
         south(31, 50);
         assertEquals(Drive.State.MOVING, drive.tick(2, 0.7));
     }
+
+    /** A line south with a switch at z 200: straight on, or to the east. */
+    private Track.Pos junction() {
+        south(0, 900);
+        for (int x = 1; x < 400; x++) world.put(new Track.Pos(x, 0, 200), 1);
+        return new Track.Pos(0, 0, 200);
+    }
+
+    @Test public void aSwitchThrownFarEnoughAheadIsFollowed() {
+        Track.Pos rail = junction();
+        Drive d = drive();
+        for (int i = 0; i < 200; i++) d.tick(2, 0.5);
+        assertEquals(TurnoutLock.Why.FREE, d.lock(rail, true));
+        world.put(rail, 9);
+        d.switched(rail);
+        for (int i = 0; i < 3000 && d.tick(2, 0.5) != Drive.State.END; i++) { }
+        assertEquals(new Track.Pos(399, 0, 200), d.front());
+    }
+
+    @Test public void aSwitchTooCloseIsLockedAndNotFollowed() {
+        Track.Pos rail = junction();
+        Drive d = drive();
+        while (d.lock(rail, true) == TurnoutLock.Why.FREE) d.tick(2, 0.5);
+        assertEquals(TurnoutLock.Why.COMING, d.lock(rail, true));
+        assertEquals(TurnoutLock.Why.FREE, d.lock(rail, false));
+        assertTrue(d.approaches(rail));
+        world.put(rail, 9);
+        d.switched(rail);
+        while (d.lock(rail, true) == TurnoutLock.Why.COMING) d.tick(2, 0.5);
+        assertEquals(TurnoutLock.Why.OCCUPIED, d.lock(rail, false));
+        while (d.lock(rail, true) == TurnoutLock.Why.OCCUPIED) d.tick(2, 0.5);
+        // The tail has left it, straight on.
+        assertEquals(TurnoutLock.Why.FREE, d.lock(rail, true));
+        assertEquals(0, d.front().x());
+        assertTrue(d.position > 200);
+    }
+
+    @Test public void anAskedStopBeyondAThrownSwitchIsLookedForAgain() {
+        Track.Pos rail = junction();
+        // Nowhere to stand before the switch.
+        for (int z = 14; z < 200; z += 2) world.put(new Track.Pos(0, 0, z), 4);
+        Drive d = drive();
+        d.position = 130;
+        d.tick(2, 0.5);
+        assertTrue(d.stop());
+        world.put(rail, 9);
+        d.switched(rail);
+        assertTrue(d.asked());
+        for (int i = 0; i < 3000 && d.tick(0, 0.5) != Drive.State.ARRIVED; i++) { }
+        assertEquals(200, d.front().z());
+        assertTrue(d.front().x() > 0);
+    }
 }

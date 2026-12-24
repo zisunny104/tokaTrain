@@ -1421,6 +1421,35 @@ final class StandingCar implements Listener {
         return drive == null && place != null && place.world().equals(world) && cells.containsKey(pos);
     }
 
+    private boolean drives(String world) {
+        return drive != null && place.world().equals(world);
+    }
+
+    /** Whether a switch at that rail has to stay as it is for this set, parked, halted or running. */
+    TurnoutLock.Why lock(String world, Track.Pos rail) {
+        if (drives(world)) return drive.lock(rail, held());
+        return occupies(world, rail) ? TurnoutLock.Why.OCCUPIED : TurnoutLock.Why.FREE;
+    }
+
+    /** A switch was set the other way. A halted set reads the line again when it drives on. */
+    void switched(String world, Track.Pos rail) {
+        if (ahead == null && held() && drives(world)) drive.switched(rail);
+    }
+
+    /** Whoever drives this train while it is running, else null. */
+    Player runningDriver() {
+        Rider driver = ahead == null && held() ? driver() : null;
+        return driver == null ? null : driver.player();
+    }
+
+    boolean approaches(String world, Track.Pos rail) {
+        return drives(world) && drive.approaches(rail);
+    }
+
+    double distanceTo(String world, Track.Pos rail) {
+        return drives(world) ? drive.distanceTo(rail) : TurnoutLock.ELSEWHERE;
+    }
+
     /** The cell just beyond the head of a train on its way, where another set would stand against it. */
     Track.Pos beyondHead() {
         Track.Pos head = drive.head();

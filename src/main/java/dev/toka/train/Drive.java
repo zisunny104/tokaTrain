@@ -36,7 +36,7 @@ final class Drive {
     }
 
     private double stoppingDistance() {
-        return speed * speed / (2 * brakingRate);
+        return TurnoutLock.stopping(speed, brakingRate);
     }
 
     final CarPath path;
@@ -246,7 +246,11 @@ final class Drive {
         asked = false;
         reversing = false;
         speed = 0;
-        int keep = (int) Math.ceil(position) + length;
+        readFrom((int) Math.ceil(position) + length);
+    }
+
+    /** Reads the line again from that rail on. */
+    private void readFrom(int keep) {
         if (keep < blocks.size()) {
             blocks.subList(keep, blocks.size()).clear();
             path.truncate(keep);
@@ -254,6 +258,49 @@ final class Drive {
         end = false;
         scanned = Math.max(length, Math.min(scanned, blocks.size()));
         extend();
+    }
+
+    /** Where a rail first comes in what the set is on or still runs over; -1 when it does not. */
+    private int onTheWay(Track.Pos pos) {
+        int first = reversing ? target : (int) Math.floor(position);
+        int last = reversing ? (int) Math.ceil(position) + length : blocks.size();
+        for (int i = Math.max(0, first); i < last; i++) if (blocks.get(i).equals(pos)) return i;
+        return -1;
+    }
+
+    /** How far off a rail on the way is, 0 for one under the set and {@link TurnoutLock#ELSEWHERE} for any other. */
+    double distanceTo(Track.Pos pos) {
+        int at = onTheWay(pos);
+        if (at < 0) return TurnoutLock.ELSEWHERE;
+        if (at < Math.floor(position)) return path.distance(position) - path.distance(at);
+        return at < Math.ceil(position) + length ? 0 : path.distance(at) - headDistance(position);
+    }
+
+    /** Whether a switch at that rail has to stay as it is for this set. */
+    TurnoutLock.Why lock(Track.Pos pos, boolean moving) {
+        double distance = distanceTo(pos);
+        // Going back it keeps to the rails it came over.
+        if (reversing && distance > 0 && distance < TurnoutLock.ELSEWHERE) return TurnoutLock.Why.COMING;
+        return TurnoutLock.check(distance, stoppingDistance(), moving);
+    }
+
+    /** Whether a switch is close enough ahead for the driver to be told, with time left before it is locked. */
+    boolean approaches(Track.Pos pos) {
+        double distance = distanceTo(pos);
+        return !reversing && distance > 0 && distance <= stoppingDistance() + TurnoutLock.MARGIN + 32;
+    }
+
+    /** A switch was set the other way: one still far enough ahead is followed as it is now. */
+    void switched(Track.Pos pos) {
+        if (reversing || distanceTo(pos) == TurnoutLock.ELSEWHERE || lock(pos, true) != TurnoutLock.Why.FREE) return;
+        int at = onTheWay(pos);
+        boolean stop = asked, beyond = target >= 0 && target + length > at;
+        if (beyond) {
+            target = -1;
+            asked = false;
+        }
+        readFrom(at + 1);
+        if (beyond && stop) stop();
     }
 
     /** Moves onto the rail it is partly on where the set can stand, the nearer one first; false when neither takes it. */

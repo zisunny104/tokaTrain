@@ -58,6 +58,18 @@ final class Cars {
 
     int count() { return sets.size(); }
 
+    List<StandingCar> all() { return List.copyOf(sets); }
+
+    TurnoutLock.Why lock(String world, Track.Pos rail) {
+        var why = TurnoutLock.Why.FREE;
+        for (StandingCar set : sets) why = why.or(set.lock(world, rail));
+        return why;
+    }
+
+    void switched(String world, Track.Pos rail) {
+        sets.forEach(set -> set.switched(world, rail));
+    }
+
     private int most() {
         return Math.max(1, Math.min(32, plugin.getConfig().getInt("max-car-sets", 8)));
     }

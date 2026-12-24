@@ -210,6 +210,16 @@ final class Trains {
         return false;
     }
 
+    TurnoutLock.Why lock(String world, Track.Pos rail) {
+        var why = TurnoutLock.Why.FREE;
+        for (Train train : trains) if (train.level.getFolderName().equals(world)) why = why.or(train.lock(rail));
+        return why;
+    }
+
+    void switched(String world, Track.Pos rail) {
+        for (Train train : trains) if (train.level.getFolderName().equals(world)) train.switched(rail);
+    }
+
     int count() {
         return trains.size();
     }

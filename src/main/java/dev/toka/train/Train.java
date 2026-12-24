@@ -162,6 +162,42 @@ final class Train {
         }
     }
 
+    /** How far off a rail on the way is, 0 for one under the train and {@link TurnoutLock#ELSEWHERE} for any other. */
+    private double distanceTo(Track.Pos pos) {
+        if (blocks == null) return near(new Line.Point(pos.x() + 0.5, pos.y(), pos.z() + 0.5), 1.5) ? 0 : TurnoutLock.ELSEWHERE;
+        int at = onTheWay(pos);
+        if (at < 0) return TurnoutLock.ELSEWHERE;
+        return line.distanceOf(at) <= head + 1 ? 0 : line.distanceOf(at) - head;
+    }
+
+    private int onTheWay(Track.Pos pos) {
+        double tail = head - (carts.size() - 1) * SPACING;
+        for (int i = line.indexAt(Math.max(0, tail - 1)); i < blocks.size(); i++)
+            if (blocks.get(i).equals(pos) && line.distanceOf(i) > tail - 1) return i;
+        return -1;
+    }
+
+    /** Whether the rails up to there were settled when the train was called: they lead to where it was called to. */
+    private boolean settled(double distance) {
+        return route == null && head + distance <= arrival;
+    }
+
+    /** Whether a switch at that rail has to stay as it is for this train, which stops within a tick. */
+    TurnoutLock.Why lock(Track.Pos pos) {
+        double distance = distanceTo(pos);
+        if (distance > 0 && settled(distance)) return TurnoutLock.Why.COMING;
+        return TurnoutLock.check(distance, 0, !held && waiting == 0);
+    }
+
+    /** A switch was set the other way: a train without a recorded route follows it as it is now if it is far enough. */
+    void switched(Track.Pos pos) {
+        if (route != null || blocks == null || distanceTo(pos) == TurnoutLock.ELSEWHERE || lock(pos) != TurnoutLock.Why.FREE) return;
+        int keep = onTheWay(pos) + 1;
+        extendLimit += blocks.size() - keep;
+        blocks.subList(keep, blocks.size()).clear();
+        line.truncate(keep);
+    }
+
     /** Whether the train has gone more than a few blocks from where it was made. */
     boolean departed() {
         return head - start > 4;

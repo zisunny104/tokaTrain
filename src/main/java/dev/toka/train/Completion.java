@@ -41,6 +41,10 @@ final class Completion {
         sets.add(new CommandParameter[]{open, word("side", "TokaTrainSide", "left", "right", "front", "rear"), number});
         sets.add(new CommandParameter[]{open, number});
         sets.add(new CommandParameter[]{word("action", "TokaTrainDo", "start", "stop", "turn", "back", "close", "couple", "uncouple", "remove"), number});
+        var turnout = word("action", "TokaTrainSwitch", "switch");
+        sets.add(new CommandParameter[]{turnout, word("step", "TokaTrainSwitchAdd", "add"), number});
+        sets.add(new CommandParameter[]{turnout, word("step", "TokaTrainSwitchRemove", "remove"), CommandParameter.newType("number", CommandParamType.INT)});
+        sets.add(new CommandParameter[]{turnout, word("step", "TokaTrainSwitchList", "list")});
         var build = word("action", "TokaTrainBuild", "build");
         sets.add(new CommandParameter[]{build, word("step", "TokaTrainBuildStep", "straight", "up", "down", "station"),
                 CommandParameter.newType("blocks", true, CommandParamType.INT)});

@@ -15,8 +15,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * The call sign, a function sign of tokaSigns (type 51): line 1 train, line 2 the cars, lines 3 and 4 optional. tokaSigns
- * creates, protects, repairs and removes it; this class gives its face and what a click does. Reached by reflection.
+ * The signs of tokaSigns this plugin gives a face and a click, reached by reflection; tokaSigns creates, protects, repairs
+ * and removes them. The call sign (type 51): line 1 cart, line 2 the cars, lines 3 and 4 optional. The facility sign, a
+ * kind added by this plugin: line 1 train, line 2 the function, of which there is the switch ({@link SwitchSign}).
  */
 final class Signs implements Listener {
     static final int TYPE = 51;
@@ -48,6 +49,17 @@ final class Signs implements Listener {
     private final Map<UUID, Long> used = new HashMap<>();
     private final Map<String, Boolean> signal = new HashMap<>();
     private Class<?> api;
+    private static final String FACILITY = "train";
+    /** The type tokaSigns gave the facility sign, or -1 without it. */
+    private int facility = -1;
+
+    private interface Click {
+        boolean on(Player player, Object record) throws ReflectiveOperationException;
+    }
+
+    private interface Face {
+        String[] of(Player player, Object record) throws ReflectiveOperationException;
+    }
 
     Signs(Main plugin) {
         this.plugin = plugin;
@@ -67,19 +79,12 @@ final class Signs implements Listener {
         try {
             var signs = plugin.getServer().getPluginManager().getPlugin("tokaSigns");
             if (signs == null || !signs.isEnabled()) return false;
-            ClassLoader loader = signs.getClass().getClassLoader();
-            Class<?> main = Class.forName("dev.toka.signs.Main", true, loader);
-            Class<?> action = Class.forName("dev.toka.signs.Main$Action", true, loader);
-            Class<?> definition = Class.forName("dev.toka.signs.Main$Definition", true, loader);
-            Object execute = Proxy.newProxyInstance(loader, new Class[]{action}, (p, m, a) ->
-                    m.getDeclaringClass() == Object.class ? plain(p, m, a) : execute((Player) a[0], a[1]));
-            Object prepare = Proxy.newProxyInstance(loader, new Class[]{definition}, (p, m, a) ->
-                    m.getDeclaringClass() == Object.class ? plain(p, m, a) : face(a[1]));
+            Class<?> main = Class.forName("dev.toka.signs.Main", true, signs.getClass().getClassLoader());
             // Line 2 the cars, line 3 the side, line 4 the route.
-            main.getMethod("registerCodeLines", int.class, int.class).invoke(null, TYPE, 3);
-            main.getMethod("registerAction", int.class, action).invoke(null, TYPE, execute);
-            main.getMethod("registerDefinition", int.class, definition).invoke(null, TYPE, prepare);
+            offer(main, TYPE, this::execute, (player, record) -> face(record));
             api = main;
+            relabel();
+            if (facility >= 0) offer(main, facility, this::facilityClicked, this::facilityFace);
             return true;
         } catch (ReflectiveOperationException | LinkageError | IllegalStateException error) {
             plugin.getLogger().warning("tokaSigns: " + error);
@@ -87,9 +92,66 @@ final class Signs implements Listener {
         }
     }
 
+    private static void offer(Class<?> main, int type, Click click, Face face) throws ReflectiveOperationException {
+        ClassLoader loader = main.getClassLoader();
+        Class<?> action = Class.forName("dev.toka.signs.Main$Action", true, loader);
+        Class<?> definition = Class.forName("dev.toka.signs.Main$Definition", true, loader);
+        Object execute = Proxy.newProxyInstance(loader, new Class[]{action}, (p, m, a) ->
+                m.getDeclaringClass() == Object.class ? plain(p, m, a) : click.on((Player) a[0], a[1]));
+        Object prepare = Proxy.newProxyInstance(loader, new Class[]{definition}, (p, m, a) ->
+                m.getDeclaringClass() == Object.class ? plain(p, m, a) : face.of((Player) a[0], a[1]));
+        main.getMethod("registerCodeLines", int.class, int.class).invoke(null, type, 3);
+        main.getMethod("registerAction", int.class, action).invoke(null, type, execute);
+        main.getMethod("registerDefinition", int.class, definition).invoke(null, type, prepare);
+    }
+
+    /** Adds the facility sign to tokaSigns, or gives it its texts in the language set now. */
+    void relabel() {
+        if (api == null) return;
+        try {
+            facility = (Integer) api.getMethod("registerType", cn.nukkit.plugin.Plugin.class, String.class, String.class, String.class)
+                    .invoke(null, plugin, FACILITY, plugin.text("facility.name"), plugin.text("facility.guide"));
+        } catch (ReflectiveOperationException | LinkageError error) {
+            // An older tokaSigns: the call sign works all the same.
+            plugin.getLogger().warning(plugin.text("facility.noService"));
+        }
+    }
+
+    /** What is written on lines 2 to 4 of the facility sign at a place, or null when there is none. */
+    String facility(String world, Track.Pos at) {
+        if (api == null || facility < 0) return null;
+        try {
+            Object registry = api.getMethod("getRegistry").invoke(null);
+            var found = (java.util.Optional<?>) registry.getClass().getMethod("at", String.class, int.class, int.class, int.class)
+                    .invoke(registry, world, at.x(), at.y(), at.z());
+            return found.isPresent() && (Integer) read(found.get(), "type") == facility ? (String) read(found.get(), "code") : null;
+        } catch (ReflectiveOperationException | LinkageError unavailable) {
+            return null;
+        }
+    }
+
+    private static Track.Pos place(Object record) throws ReflectiveOperationException {
+        return new Track.Pos((Integer) read(record, "x"), (Integer) read(record, "y"), (Integer) read(record, "z"));
+    }
+
+    /** Null, which makes tokaSigns refuse the sign, for a function there is not or one not filled in. */
+    private String[] facilityFace(Player player, Object record) throws ReflectiveOperationException {
+        var sign = SwitchSign.parse((String) read(record, "code"));
+        if (sign != null) return plugin.switches().face(sign, (String) read(record, "world"), place(record));
+        if (player != null) plugin.tell(player, "facility.refused");
+        return null;
+    }
+
+    private boolean facilityClicked(Player player, Object record) throws ReflectiveOperationException {
+        if (SwitchSign.parse((String) read(record, "code")) == null) return false;
+        plugin.switches().signClicked(player, (String) read(record, "world"), place(record));
+        return true;
+    }
+
     void unregister() {
         if (api == null) return;
         try {
+            if (facility >= 0) api.getMethod("unregisterType", cn.nukkit.plugin.Plugin.class, String.class).invoke(null, plugin, FACILITY);
             api.getMethod("unregisterCodeLines", int.class).invoke(null, TYPE);
             api.getMethod("unregisterAction", int.class).invoke(null, TYPE);
             api.getMethod("unregisterDefinition", int.class).invoke(null, TYPE);
