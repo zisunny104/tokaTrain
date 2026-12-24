@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 340" width="680" font-family="sans-serif" font-size="14">
+<rect width="680" height="340" fill="#ffffff"/>
+<text x="20" y="26" font-size="15" text-anchor="start" fill="#222" font-weight="bold">俯視圖：道岔是三面以上接軌的普通鐵軌</text>
+<line x1="40" y1="150" x2="250" y2="150" stroke="#666" stroke-width="6"/>
+<line x1="250" y1="150" x2="440" y2="150" stroke="#666" stroke-width="6"/>
+<line x1="250" y1="150" x2="250" y2="270" stroke="#666" stroke-width="6"/>
+<rect x="232" y="132" width="36" height="36" rx="2" fill="#ffd54a" stroke="#555"/>
+<text x="250" y="120" font-size="14" text-anchor="middle" fill="#222" font-weight="normal">道岔那一格</text>
+<rect x="268" y="176" width="30" height="30" rx="2" fill="#9e9e9e" stroke="#555"/>
+<line x1="283" y1="191" x2="297" y2="171" stroke="#6d4c2a" stroke-width="5"/>
+<text x="345" y="196" font-size="14" text-anchor="start" fill="#222" font-weight="normal">拉桿（緊鄰道岔）</text>
+<text x="70" y="138" font-size="14" text-anchor="middle" fill="#222" font-weight="normal">來車</text>
+<text x="420" y="138" font-size="14" text-anchor="middle" fill="#222" font-weight="normal">方向甲</text>
+<text x="250" y="290" font-size="14" text-anchor="middle" fill="#222" font-weight="normal">方向乙</text>
+<text x="585" y="70" font-size="14" text-anchor="middle" fill="#222" font-weight="bold">牌子寫的字</text>
+<rect x="510" y="85" width="150" height="100" rx="2" fill="#e8cf9c" stroke="#7a5a22"/>
+<text x="585.0" y="107" font-size="14" text-anchor="middle" fill="#222" font-weight="normal">train</text>
+<text x="585.0" y="129" font-size="14" text-anchor="middle" fill="#222" font-weight="normal">道岔 西門北</text>
+<text x="585.0" y="151" font-size="14" text-anchor="middle" fill="#222" font-weight="normal">往西門</text>
+<text x="585.0" y="173" font-size="14" text-anchor="middle" fill="#222" font-weight="normal">往車庫</text>
+<text x="585" y="205" font-size="14" text-anchor="middle" fill="#222" font-weight="bold">綁定後的牌面</text>
+<rect x="510" y="220" width="150" height="100" rx="2" fill="#e8cf9c" stroke="#7a5a22"/>
+<text x="585.0" y="242" font-size="14" text-anchor="middle" fill="#222" font-weight="normal">#3 西門北</text>
+<text x="585.0" y="264" font-size="14" text-anchor="middle" fill="#222" font-weight="normal">▶ 往西門</text>
+<text x="585.0" y="286" font-size="14" text-anchor="middle" fill="#222" font-weight="normal">往車庫</text>
+<text x="585.0" y="308" font-size="14" text-anchor="middle" fill="#222" font-weight="normal">點一下扳動</text>
+</svg>

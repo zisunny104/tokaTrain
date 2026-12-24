@@ -2,7 +2,7 @@
 
 礦車列車插件：多節礦車串成一列，用告示牌呼叫，也可錄製固定路線定時發車。
 
-車型圖片、各狀態可做的事與目前限制見 [docs/cars.md](docs/cars.md)。
+車型圖片、各狀態可做的事與目前限制見 [docs/cars.md](docs/cars.md)。道岔、呼叫牌與併結的圖解見 [docs/guide.md](docs/guide.md)。
 
 ## 主要功能
 
