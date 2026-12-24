@@ -55,6 +55,11 @@ final class CarLayout {
         return asked == 0 ? !open || door == -1 || door == 1 : asked == door;
     }
 
+    /** Data of the cab door, an iron trapdoor standing on the side of the cab that is away from the head. */
+    static int cabDoor(Track.Side heading) {
+        return panel(heading);
+    }
+
     /** Data of an open trapdoor lying against the given side of its block. */
     private static int panel(Track.Side side) {
         return OPEN | switch (side) {

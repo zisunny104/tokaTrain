@@ -13,7 +13,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 PACK = Path(__file__).resolve().parent.parent / 'src/main/resources/assets/resource_pack'
-VERSION = [0, 22, 0]
+VERSION = [0, 23, 0]
 
 COLOURS = {
     'body': (214, 218, 222), 'stripe': (36, 84, 160), 'roof': (66, 70, 78), 'door': (224, 122, 40),
@@ -214,7 +214,8 @@ def pantograph():
     both('inside', 7, 9, 51, 53, middle - 9, middle - 6)
     both('inside', 7, 9, 51, 53, middle + 6, middle + 9)
     box('frame', -9, 9, 53, 54, middle - 10, middle + 10)
-    foot, knee, head = (54.5, middle - 6), (60.5, middle + 10), (66.5, middle - 6)
+    # the strips reach 64, the foot of the iron bars that are the wire, five blocks above the rail
+    foot, knee, head = (54.5, middle - 6), (58.5, middle + 10), (62.5, middle - 6)
     for sign in (-1, 1):
         x0, x1 = sorted((sign * 4, sign * 5.6))
         arm(x0, x1, *foot, *knee)
@@ -223,10 +224,10 @@ def pantograph():
     for y, z in (foot, knee, head):
         box('wheel', -6, 6, y - 1, y + 1, z - 1, z + 1)
     # the head: two contact strips along the width, joined at their ends
-    box('wheel', -14, 14, 66.5, 68, middle - 9, middle - 7)
-    box('wheel', -14, 14, 66.5, 68, middle - 5, middle - 3)
-    both('wheel', 14, 16, 65, 68, middle - 9, middle - 3)
-    box('wheel', -1, 1, 65.5, 66.5, middle - 9, middle - 3)
+    box('wheel', -14, 14, 62.5, 64, middle - 9, middle - 7)
+    box('wheel', -14, 14, 62.5, 64, middle - 5, middle - 3)
+    both('wheel', 14, 16, 61, 64, middle - 9, middle - 3)
+    box('wheel', -1, 1, 61.5, 62.5, middle - 9, middle - 3)
 
 
 def indicators(open_right, open_left):

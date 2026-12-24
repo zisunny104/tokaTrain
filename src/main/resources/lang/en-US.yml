@@ -162,6 +162,7 @@ line:
   waiting: "§eWaiting for the chunk ahead"
   remaining: "§7line ends in ${0}"
   keys: "§71 park 2 brake 3 coast 4 power 5 L-door 6 R-door 7 desk 8 ends 9 emerg."
+  keysTwin: "§71 park 2 brake 3 coast 4 power 5 L-door 6 R-door 7 desk 9 emerg."
 why:
   braked: "braked"
   end: "end of line"
@@ -180,8 +181,10 @@ halt:
 desk:
   stoppedService: "Halted. To go on: slot 4. To park: slot 1."
   equipmentKeys: "§fHotbar:\n§61§r park\n§e2§r brake  §f3§r coast (N)  §a4§r power (departs)\n§b5§r ${0}§r  §b6§r ${1}§r\n§d7§r desk  §d8§r change ends  §c9§r emergency brake"
+  equipmentKeysTwin: "§fHotbar:\n§61§r park\n§e2§r brake  §f3§r coast (N)  §a4§r power (departs)\n§b5§r ${0}§r  §b6§r ${1}§r\n§d7§r desk  §c9§r emergency brake"
   stopped: "Halted (doors stay shut). Sneak to get up; right click the rail or ground under the car to board.\nTo go on: slot 4. For the doors: park."
   keys: "§fHotbar:\n§61§r park\n§e2§r brake  §f3§r coast (N)  §a4§r power (departs)\n§b5§r left doors  §b6§r right doors\n§d7§r desk  §d8§r change ends  §c9§r emergency brake"
+  keysTwin: "§fHotbar:\n§61§r park\n§e2§r brake  §f3§r coast (N)  §a4§r power (departs)\n§b5§r left doors  §b6§r right doors\n§d7§r desk  §c9§r emergency brake"
   emergency: "Emergency brake"
   back: "Back to a stopping place"
   turn: "Change ends"
@@ -199,6 +202,7 @@ desk:
   both: "Open both"
   close: "Close doors"
   seated: "§aDriving seat: slot 4 (power) departs; sneak to get up when stopped.\n§aHotbar: 1 park, 2 brake, 3 coast (N), 4 power, 5 left doors, 6 right doors, 7 desk, 8 change ends, 9 emergency."
+  seatedTwin: "§aDriving seat: slot 4 (power) departs; sneak to get up when stopped.\n§aHotbar: 1 park, 2 brake, 3 coast (N), 4 power, 5 left doors, 6 right doors, 7 desk, 9 emergency."
 set:
   line: "#${0} ${1} x${2} · ${3} ${4} ${5} ${6} · ${7}"
   plain: "Plain cars"
@@ -207,6 +211,7 @@ set:
   running: "running"
   halted: "halted on the line"
 car:
+  cabLocked: "§eThe cab is locked while somebody drives."
   driverTaken: "§eSomebody is driving already."
   walkOver: "§eSit at the desk at the other end to change ends."
   done: "§aDone."

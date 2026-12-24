@@ -189,7 +189,7 @@ final class StandingCar implements Listener {
      * Whether there is a driver's place at both ends: on every set of two cars or more, whose last car is turned
      * about, and on a single one unless its model has one end only.
      */
-    private boolean doubleCab() {
+    boolean doubleCab() {
         return place != null && place.shell() && (place.cars() > 1 || !Boolean.FALSE.equals(settings().doubleCab()));
     }
 
@@ -409,7 +409,42 @@ final class StandingCar implements Listener {
         return Result.OK;
     }
 
+    /** The two blocks of the way into the head cab, on a set whose model has a partition there. */
+    private java.util.List<Track.Pos> cabDoorway() {
+        if (place == null || !place.shell() || !controls().doors()) return java.util.List.of();
+        int x = place.origin().x() + place.heading().dx * 2, z = place.origin().z() + place.heading().dz * 2;
+        return java.util.List.of(new Track.Pos(x, place.origin().y() + 1, z), new Track.Pos(x, place.origin().y() + 2, z));
+    }
+
+    /** Whether the cab is locked: somebody sits at the desk. */
+    private boolean cabLocked() {
+        return drive == null && seats.stream().anyMatch(seat -> !seat.closed && seat.driver);
+    }
+
+    /** Whether a block of the set lies in the cab, behind its door. */
+    private boolean inCab(Track.Pos pos) {
+        int along = (pos.x() - place.origin().x()) * place.heading().dx + (pos.z() - place.origin().z()) * place.heading().dz;
+        return !cabDoorway().isEmpty() && along <= 2;
+    }
+
+    /** Shuts the cab door behind a driver and opens it when the desk is left. */
+    private void cabDoor(Level level) {
+        if (level == null) return;
+        boolean shut = cabLocked();
+        for (Track.Pos pos : cabDoorway()) {
+            if (level.getChunkIfLoaded(pos.x() >> 4, pos.z() >> 4) == null) continue;
+            int now = level.getBlockIdAt(pos.x(), pos.y(), pos.z());
+            if (shut && now == Block.AIR)
+                level.setBlock(at(pos), Block.get(Block.IRON_TRAPDOOR, CarLayout.cabDoor(place.heading())), true, false);
+            else if (!shut && drive == null && now == Block.IRON_TRAPDOOR)
+                level.setBlock(at(pos), Block.get(Block.AIR), true, false);
+        }
+    }
+
     private void clearBlocks(Level level) {
+        for (Track.Pos pos : cabDoorway())
+            if (level.getBlockIdAt(pos.x(), pos.y(), pos.z()) == Block.IRON_TRAPDOOR)
+                level.setBlock(at(pos), Block.get(Block.AIR), true, false);
         cells.forEach((pos, cell) -> {
             int now = level.getBlockIdAt(pos.x(), pos.y(), pos.z());
             // A car stood up by an older version still has barriers where this one leaves room.
@@ -524,6 +559,7 @@ final class StandingCar implements Listener {
             return;
         }
         if (away && !restore(level)) return;
+        cabDoor(level);
         if (!place.shell() || !CarModel.registered()) return;
         boolean lost = skins.isEmpty() || skins.stream().anyMatch(skin -> skin.entity().closed);
         if (!lost && !incomplete) return;
@@ -698,7 +734,8 @@ final class StandingCar implements Listener {
         int spot = driverSpot(pos);
         if (place.shell() && !available()) return;
         if (player.riding == null) {
-            if (original.side() != 0 && controls().doors()) clickDoor(player, original.side());
+            if (cabLocked() && cabDoorway().contains(pos)) plugin.hint(player, "car.cabLocked");
+            else if (original.side() != 0 && controls().doors()) clickDoor(player, original.side());
             else if (spot != 0 && inside(player)) sit(player, driverChair(), true);
             else if (rearSpot(pos)) {
                 if (seats.stream().anyMatch(seat -> !seat.closed && seat.driver)) plugin.hint(player, "car.driverTaken");
@@ -736,7 +773,7 @@ final class StandingCar implements Listener {
             double dx = pos.x() - floor.x(), dz = pos.z() - floor.z();
             // Of the two sides, the one nearer to where the player stands.
             double near = dx * dx + dz * dz + player.distanceSquared(new Vector3(pos.x() + 0.5, pos.y(), pos.z() + 0.5)) / 1000;
-            if (near < distance && cells.containsKey(pos) && free(pos) && driverSpot(pos) == 0 && !rearSpot(pos)) {
+            if (near < distance && cells.containsKey(pos) && free(pos) && driverSpot(pos) == 0 && !rearSpot(pos) && !(cabLocked() && inCab(pos))) {
                 best = pos;
                 distance = near;
             }
@@ -833,6 +870,7 @@ final class StandingCar implements Listener {
     /** Somebody who got up from a seat of a set on the line. */
     void gotUp(CarSeat seat) {
         riders.removeIf(rider -> rider.seat() == seat);
+        if (drive == null) cabDoor(level());
     }
 
     private final Equipment.State equipment = new Equipment.State();
@@ -855,8 +893,9 @@ final class StandingCar implements Listener {
     }
 
     private String keys(String original) {
-        if (controls().actions().isEmpty()) return plugin.text(original);
-        return plugin.text("desk.equipmentKeys", plugin.text("slot." + shortcut(4)), plugin.text("slot." + shortcut(5)));
+        String twin = doubleCab() ? "Twin" : "";
+        if (controls().actions().isEmpty()) return plugin.text(original + twin);
+        return plugin.text("desk.equipmentKeys" + twin, plugin.text("slot." + shortcut(4)), plugin.text("slot." + shortcut(5)));
     }
 
     private void operate(Player player, String action) {
@@ -1399,11 +1438,16 @@ final class StandingCar implements Listener {
         if (!CarModel.registered()) return;
         seats.removeIf(seat -> seat.closed);
         if (!free(bench)) return;
+        if (!driver && cabLocked() && inCab(bench)) {
+            plugin.hint(player, "car.cabLocked");
+            return;
+        }
         // The aisle is the middle line of the car, beside the bench.
         boolean alongZ = place.heading().dz != 0;
         var aisle = new Vector3((alongZ ? place.origin().x() : bench.x()) + 0.5, bench.y(),
                 (alongZ ? bench.z() : place.origin().z()) + 0.5);
         mount(player, new Vector3(bench.x() + 0.5, bench.y(), bench.z() + 0.5), aisle, driver);
+        if (driver) cabDoor(player.getLevel());
     }
 
     private CarSeat mount(Player player, Vector3 position, Vector3 aisle, boolean driver) {
@@ -1422,7 +1466,7 @@ final class StandingCar implements Listener {
             player.getInventory().setHeldItemIndex(NEUTRAL);
             plugin.hotbar().show(player);
             plugin.hotbar().showSoon(player);
-            plugin.hint(player, controls().actions().isEmpty() ? "desk.seated" : "equipment.seated");
+            plugin.hint(player, controls().actions().isEmpty() ? doubleCab() ? "desk.seatedTwin" : "desk.seated" : "equipment.seated");
         }
         return seat;
     }
