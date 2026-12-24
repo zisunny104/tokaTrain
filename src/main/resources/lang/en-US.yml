@@ -413,4 +413,4 @@ place:
   "yard": "yard"
 callSign:
   name: "Minecart"
-  guide: "Click a minecart sign to call a train; the fare is taken when boarding, sneak to get off.\nLine 1 cart, line 2 the number of cars, e.g. 3.\nLine 3 may give the direction (N, S, E, W), line 4 a recorded route; both may be empty.\nThe train stops at the nearest rail; to pick the spot, stand on the rail, type /cart bind and click the sign."
+  guide: "Click a minecart sign to call a train; the fare is taken when boarding, sneak to get off.\nLine 1 cart, line 2 the number of cars, e.g. 3.\nLine 3 may give the direction (N, S, E, W), line 4 a recorded route (/cart list); both may be empty.\nRedstone power calls a train too; then line 3 or 4 is needed, except at a terminus.\nThe train stops at the nearest rail; to pick the spot, stand on the rail, type /cart bind and click the sign."
