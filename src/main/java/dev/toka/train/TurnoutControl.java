@@ -254,7 +254,8 @@ final class TurnoutControl implements Listener {
     }
 
     private SwitchSign text(Turnouts.Turnout t) {
-        return t.sign() == null ? null : SwitchSign.parse(plugin.signs().facility(t.world(), t.sign()));
+        var sign = t.sign() == null ? null : SwitchSign.parse(plugin.signs().facility(t.world(), t.sign()));
+        return sign == null ? null : sign.shown(plugin::place, plugin::toward);
     }
 
     /** The four lines of a switch sign as the switch is set now. */
@@ -262,7 +263,8 @@ final class TurnoutControl implements Listener {
         var t = turnouts.withSign(world, place);
         State state = t == null ? null : look(t);
         if (state == null && t != null) state = seen.get(t.number());
-        return sign.face(t == null ? null : t.number(), state != null && t.thrown(state.powered()), plugin::text);
+        return sign.shown(plugin::place, plugin::toward)
+                .face(t == null ? null : t.number(), state != null && t.thrown(state.powered()), plugin::text);
     }
 
     private void draw(Turnouts.Turnout t) {

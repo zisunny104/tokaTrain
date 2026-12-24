@@ -2,6 +2,7 @@ package dev.toka.train;
 
 import java.util.Locale;
 import java.util.function.BiFunction;
+import java.util.function.UnaryOperator;
 
 /**
  * What is written on the sign of a switch: line 2 the function and an optional name, line 3 where the switch leads when
@@ -15,6 +16,11 @@ record SwitchSign(String name, String first, String second) {
         String[] word = line[0].strip().split("[\\s\\u3000]+", 2);
         if (!word[0].toLowerCase(Locale.ROOT).equals("switch") && !word[0].equals("道岔")) return null;
         return new SwitchSign(word.length > 1 ? word[1] : "", line[1].strip(), line[2].strip());
+    }
+
+    /** The sign as players read it. */
+    SwitchSign shown(UnaryOperator<String> place, UnaryOperator<String> toward) {
+        return new SwitchSign(place.apply(name), toward.apply(first), toward.apply(second));
     }
 
     /** Where the switch leads. */

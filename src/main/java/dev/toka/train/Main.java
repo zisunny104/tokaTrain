@@ -30,6 +30,18 @@ public final class Main extends PluginBase {
     private TurnoutControl switches;
     Signs signs() { return signs; }
     TurnoutControl switches() { return switches; }
+
+    /** What a word typed on a sign stands for in the language of the server; anything else is shown as written. */
+    String place(String written) {
+        String key = "place." + written.toLowerCase(Locale.ROOT);
+        return written.matches("[A-Za-z0-9_-]+") && messages.has(key) ? messages.text(key) : written;
+    }
+
+    /** A direction of a switch: a known word reads as the way toward it. */
+    String toward(String written) {
+        String place = place(written);
+        return place.equals(written) ? written : text("switch.face.toward", place);
+    }
     private Recorder recorder;
     private Cars cars;
     private DriverHotbar hotbar;

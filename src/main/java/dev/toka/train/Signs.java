@@ -177,7 +177,7 @@ final class Signs implements Listener {
     private String[] face(Object record) throws ReflectiveOperationException {
         Code code = Code.parse((String) read(record, "code"));
         if (code == null || code.cars() > plugin.trains().maxCars()) return null;
-        String where = !code.route().isEmpty() ? plugin.text("face.route", code.route())
+        String where = !code.route().isEmpty() ? plugin.text("face.route", plugin.place(code.route()))
                 : code.side() != null ? plugin.text("face.to", plugin.text("face." + code.side().name())) : plugin.text("face.here");
         return new String[]{plugin.text("face.title"), plugin.text("face.cars", code.cars()), where,
                 plugin.text("face.fare", plugin.getConfig().getLong("fare.price", 5))};

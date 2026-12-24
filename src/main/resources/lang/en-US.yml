@@ -328,6 +328,7 @@ switch:
     other: "§8${0}"
     click: "§0Click to throw"
     unbound: "§4Not bound yet"
+    toward: "to ${0}"
 facility:
   name: "Train facilities"
   guide: "Line 1 train, line 2 the function; there is the switch.\n\nSwitch: line 2 switch, then a space and a name if you like; line 3 where it leads now, line 4 where it leads once thrown.\nAn administrator stands on the switch, enters /train switch add and right clicks the sign and the lever.\nClick the sign or the lever to throw it; it is locked while a train is close or on it."
@@ -396,3 +397,13 @@ management:
   changed: Settings changed. Open the window again.
   invalid: Invalid value, currency code or name.
   failed: Operation failed. Check the server log.
+place:
+  "n": "north"
+  "s": "south"
+  "e": "east"
+  "w": "west"
+  "main": "main line"
+  "branch": "branch"
+  "siding": "siding"
+  "depot": "depot"
+  "yard": "yard"
