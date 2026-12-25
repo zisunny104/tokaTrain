@@ -89,7 +89,6 @@ public final class Main extends PluginBase {
         if (!signs.register()) getServer().getScheduler().scheduleDelayedTask(this, () -> {
             if (!signs.register()) getLogger().warning(messages.text("sign.noService"));
         }, 1);
-        getServer().getPluginManager().registerEvents(new Fares(this), this);
         var npcSettings = new NpcSettings(getDataFolder().toPath().resolve("npcs.yml"));
         try {
             npcSettings.load();
@@ -103,6 +102,7 @@ public final class Main extends PluginBase {
         } catch (java.io.IOException failure) {
             getLogger().error("tickets.yml cannot be read; no ticket is sold or taken: " + failure.getMessage());
         }
+        getServer().getPluginManager().registerEvents(new Fares(this, tickets), this);
         // A result that arrives after this plugin stopped is left open and settled at the next start.
         var office = new TicketOffice(tickets, wallet, task -> {
             if (!isEnabled()) return;

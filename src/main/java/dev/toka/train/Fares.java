@@ -7,14 +7,22 @@ import cn.nukkit.event.Listener;
 import cn.nukkit.event.entity.EntityVehicleEnterEvent;
 
 /**
- * The fare, taken from the wallet (the city pass shows it) when a player boards, once for each train. Ride tickets can
- * later be checked here before money is taken. Without tokaEconomy riding is free.
+ * The fare, asked for when a player boards, once for each train. In this order: nothing for somebody who rides free or has
+ * already paid for this train; else a ride ticket; else money from the wallet (the city pass shows it). Without
+ * tokaEconomy riding is free and no ticket is used.
  */
 final class Fares implements Listener {
     private final Main plugin;
+    private final TicketStore tickets;
 
-    Fares(Main plugin) {
+    Fares(Main plugin, TicketStore tickets) {
         this.plugin = plugin;
+        this.tickets = tickets;
+    }
+
+    /** @return how many tickets are left after using one, or -1 when none was used */
+    static int ticket(TicketStore tickets, java.util.UUID player, long now) throws java.io.IOException {
+        return tickets.usable() ? tickets.use(player, now) : -1;
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -24,6 +32,20 @@ final class Fares implements Listener {
         if (price <= 0 || player.hasPermission("tokatrain.free") || cart.paid.contains(player.getUniqueId())) return;
         var economy = plugin.getServer().getPluginManager().getPlugin("tokaEconomy");
         if (economy == null || !economy.isEnabled()) return;
+        // The ride only takes a ticket that is saved as used; nobody is charged for having one.
+        try {
+            int left = ticket(tickets, player.getUniqueId(), System.currentTimeMillis());
+            if (left >= 0) {
+                cart.paid.add(player.getUniqueId());
+                plugin.tell(player, "fare.ticket", left);
+                return;
+            }
+        } catch (java.io.IOException failure) {
+            event.setCancelled();
+            plugin.getLogger().warning("ticket: " + failure);
+            plugin.tell(player, "fare.unavailable");
+            return;
+        }
         String currency = plugin.getConfig().getString("fare.currency", "money");
         try {
             ClassLoader loader = economy.getClass().getClassLoader();
