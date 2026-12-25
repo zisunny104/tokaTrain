@@ -130,7 +130,7 @@ final class NpcCommand {
         String service = args.length > 3 ? args[3].toLowerCase(Locale.ROOT) : "";
         var services = new ArrayList<>(one.services());
         if (service.equals("clear") && args.length == 4) return List.of();
-        if (service.equals("fare") && args.length == 4) {
+        if ((service.equals("fare") || service.equals("ticket")) && args.length == 4) {
             services.remove(service);
             services.add(service);
             return services;

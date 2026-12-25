@@ -26,12 +26,15 @@
 | --- | --- |
 | `/train npc place <鍵> <角色包> [名稱]` | 放在腳下，面向自己的方向 |
 | `/train npc service <鍵> fare` | 加上車資查詢 |
+| `/train npc service <鍵> ticket` | 加上購買乘車券 |
 | `/train npc service <鍵> run <路線> [節數]` | 加上呼叫固定路線的列車 |
 | `/train npc service <鍵> clear` | 清除服務，改用角色包原本的內容 |
 | `/train npc name\|title <鍵> <文字\|->` | 名稱、頭銜，`-` 還原 |
 | `/train npc move\|remove <鍵>`、`/train npc list` | 移到腳下、移除、清單 |
 
-一項服務時點一下就執行，多項時開選單。這些動作（`train.fare`、`train.run`，參數 `route`、`cars`）也可寫在任何角色包裡；叫車需 `tokatrain.use`，同一位玩家每 `npc.run-cooldown` 秒一次。
+一項服務時點一下就執行，多項時開選單。**乘車券**：確認視窗按下確認後，付款與存檔都成功才算購得；取消不說話。一張搭一次、有期限（`ticket.price`、`ticket.days`、`ticket.max-held`），依玩家存在 `tickets.yml`，不是物品。扣款後伺服器中斷或存檔失敗的，會自動退款，不會重扣。
+
+這些動作（`train.fare`、`train.ticket`、`train.run`，參數 `route`、`cars`）也可寫在任何角色包裡；叫車需 `tokatrain.use`，同一位玩家每 `npc.run-cooldown` 秒一次。
 
 ## 車組
 

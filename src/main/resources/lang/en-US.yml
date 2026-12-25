@@ -416,7 +416,7 @@ callSign:
   name: "Minecart"
   guide: "Click a minecart sign to call a train; the fare is taken when boarding, sneak to get off.\nLine 1 cart, line 2 the number of cars, e.g. 3.\nLine 3 may give the direction (N, S, E, W), line 4 a recorded route (/cart list); both may be empty.\nRedstone power calls a train too; then line 3 or 4 is needed, except at a terminus.\nThe train stops at the nearest rail; to pick the spot, stand on the rail, type /cart bind and click the sign."
 npc:
-  usage: "§cUsage: /train npc list, place <key> <pack> [name], move|remove <key>, name|title <key> <text|->, service <key> fare|run <route> [cars]|clear"
+  usage: "§cUsage: /train npc list, place <key> <pack> [name], move|remove <key>, name|title <key> <text|->, service <key> fare|ticket|run <route> [cars]|clear"
   none: "§cNo NPC: ${0}"
   badKey: "§cA key uses lowercase letters, digits and hyphens (up to 40, not beginning with driver-): ${0}"
   exists: "§eThis key is already in use: ${0}"
@@ -428,6 +428,9 @@ npc:
   line: "§e${0} §7pack ${1}, ${2} ${3} ${4} ${5}, services ${6}"
   noPlugin: "§etokaNPC is not running; NPCs are not shown."
   action:
+    ticket:
+      name: "Buy a ride ticket"
+      text: "Sells one ride ticket after a confirmation"
     fare:
       name: "Fare"
       text: "Tells the player the fare, their balance and whether they ride free"
@@ -435,11 +438,22 @@ npc:
       name: "Call a train"
       text: "Sends a train off on a recorded route"
   button:
+    ticket: "Buy a ticket"
     fare: "Fare"
     run: "Call a train"
   reply:
+    ticket:
+      done: "One ticket for {price} {currency}, good for {days} days. You now have {count}."
+      busy: "Your last purchase is still being processed. Please wait."
+      toomany: "You already have enough tickets ({count})."
+      nomoney: "You cannot afford it; a ticket costs {price} {currency}."
+      refunded: "The ticket could not be saved; you have been refunded."
+      unsettled: "The payment is not confirmed yet; anything charged is returned automatically."
+      closed: "Tickets are not on sale."
+      failed: "The purchase failed; nothing was charged."
     fare:
       done: "The fare is {price} {currency}; your balance is {balance}."
+      ticket: "The fare is {price} {currency}; your balance is {balance}. You have {count} tickets, used first when boarding."
       free: "You ride for free."
       nowallet: "No fare is charged at the moment."
       closed: "This service is not open."
@@ -454,3 +468,6 @@ npc:
       noworld: "The area of this route is not available."
       closed: "This service is not open."
       failed: "A train cannot be sent right now. Please try again later."
+  ticket:
+    title: "Buy a ride ticket"
+    content: "One ticket: ${0} ${1}, good for ${2} days.\nYour balance is ${3}; you hold ${4}."

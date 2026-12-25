@@ -43,5 +43,12 @@ fare:
 npc:
   # 同一位玩家用角色叫車的最短間隔（秒）。
   run-cooldown: 60
+# 乘車券（向 NPC 購買，一張搭一次，存在 tickets.yml）。幣別同 fare.currency。price 為 0 表示不販售。
+ticket:
+  price: 5
+  # 購買後幾天內有效。
+  days: 30
+  # 每位玩家最多持有幾張。
+  max-held: 10
 # 告示牌尋找最近鐵軌的半徑。
 sign-search-radius: 4

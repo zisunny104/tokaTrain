@@ -27,14 +27,20 @@ final class NpcLink implements Listener {
     private final Main plugin;
     private final NpcSettings settings;
     private final Wallet wallet;
+    private final TicketStore tickets;
+    private final TicketOffice office;
+    private final TicketWindows windows;
     private final Cooldown runs = new Cooldown(System::currentTimeMillis);
     /** The API of tokaNPC once it has been reached, else null. */
     private Class<?> api;
 
-    NpcLink(Main plugin, NpcSettings settings, Wallet wallet) {
+    NpcLink(Main plugin, NpcSettings settings, Wallet wallet, TicketStore tickets, TicketOffice office, TicketWindows windows) {
         this.plugin = plugin;
         this.settings = settings;
         this.wallet = wallet;
+        this.tickets = tickets;
+        this.office = office;
+        this.windows = windows;
     }
 
     NpcSettings settings() {
@@ -42,6 +48,7 @@ final class NpcLink implements Listener {
     }
 
     @EventHandler public void onPluginEnable(PluginEnableEvent event) {
+        if (event.getPlugin().getName().equals("tokaEconomy")) plugin.getServer().getScheduler().scheduleTask(plugin, office::recover);
         if (event.getPlugin().getName().equals(NPC)) plugin.getServer().getScheduler().scheduleTask(plugin, this::start);
     }
 
@@ -116,6 +123,8 @@ final class NpcLink implements Listener {
     private void register() throws ReflectiveOperationException {
         offer("fare", new String[0], new String[0], this::usable, (player, args) -> done(fare(player)));
         offer("run", new String[]{"route"}, new String[]{"cars"}, this::usable, (player, args) -> done(run(player, args)));
+        offer("ticket", new String[0], new String[0], (player, args) -> usable(player, args) && ticketPrice() > 0 && wallet.present(),
+                (player, args) -> ticket(player));
         var check = api.getMethod("registerActionCheck", Plugin.class, String.class, Function.class);
         Function<Map<String, String>, String> route = args -> plugin.routes().get(args.get("route")) == null
                 ? plugin.text("result.NO_ROUTE") : args.containsKey("cars") && !args.get("cars").matches("\\d{1,2}")
@@ -152,7 +161,52 @@ final class NpcLink implements Listener {
         out.put("price", Long.toString(price));
         out.put("currency", wallet.name(currency));
         out.put("balance", Long.toString(balance));
+        int held = tickets.count(player.getUniqueId(), System.currentTimeMillis());
+        if (held > 0) {
+            // Another line for somebody with tickets: the next ride takes one instead of money.
+            out.put("result", "ticket");
+            out.put("count", Integer.toString(held));
+        }
         return out;
+    }
+
+    private long ticketPrice() {
+        return plugin.getConfig().getLong("ticket.price", 5);
+    }
+
+    /** Asks before selling one ticket. Null when the player cancels, so that nothing is said. */
+    CompletionStage<Map<String, String>> ticket(Player player) {
+        long price = ticketPrice();
+        if (!player.hasPermission("tokatrain.use") || price <= 0 || !wallet.present() || !tickets.usable()) return done(Map.of("result", "closed"));
+        String currency = plugin.getConfig().getString("fare.currency", "money");
+        int days = Math.max(1, Math.min(3650, plugin.getConfig().getInt("ticket.days", 30)));
+        int maximum = Math.max(1, Math.min(1000, plugin.getConfig().getInt("ticket.max-held", 10)));
+        Long balance = wallet.balance(player.getUniqueId(), currency);
+        if (balance == null) return done(Map.of("result", "failed"));
+        int held = tickets.count(player.getUniqueId(), System.currentTimeMillis());
+        if (held >= maximum) return done(Map.of("result", "toomany", "count", Integer.toString(held)));
+        String name = wallet.name(currency);
+        return windows.ask(player, plugin.text("npc.ticket.title"), plugin.text("npc.ticket.content", price, name, days, balance, held),
+                plugin.text("management.confirm"), plugin.text("management.cancel")).thenCompose(yes -> {
+            if (!yes || !plugin.isEnabled() || !player.isOnline()) return done(null);
+            return office.buy(player.getUniqueId(), currency, price, days * 86_400_000L, maximum).thenApply(outcome -> {
+                var out = new LinkedHashMap<String, String>();
+                out.put("result", switch (outcome) {
+                    case BOUGHT -> "done";
+                    case BUSY -> "busy";
+                    case TOO_MANY -> "toomany";
+                    case NO_MONEY -> "nomoney";
+                    case REFUNDED -> "refunded";
+                    case UNSETTLED -> "unsettled";
+                    case FAILED -> "failed";
+                });
+                out.put("price", Long.toString(price));
+                out.put("currency", name);
+                out.put("days", Integer.toString(days));
+                out.put("count", Integer.toString(tickets.count(player.getUniqueId(), System.currentTimeMillis())));
+                return out;
+            });
+        });
     }
 
     /** Calls a train at the start of a route, by the same rules as /cart run, once per player in a while. */

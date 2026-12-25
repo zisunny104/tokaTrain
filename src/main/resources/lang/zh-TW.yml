@@ -416,7 +416,7 @@ callSign:
   name: "礦車"
   guide: "點礦車牌呼叫列車，上車時扣車資，潛行下車。\n建立：第一行寫 cart，第二行寫節數，例如 3。\n第三行可寫開往方向（N、S、E、W），第四行可寫錄好的路線名稱（/cart list 查詢），都可留空。\n紅石通電也會叫車，這時第三或第四行要寫（盡頭站除外）。\n停靠在最近的鐵軌；要指定位置，站在鐵軌上輸入 /cart bind 再點告示牌。"
 npc:
-  usage: "§c用法：/train npc list、place <鍵> <角色包> [名稱]、move|remove <鍵>、name|title <鍵> <文字|->、service <鍵> fare|run <路線> [節數]|clear"
+  usage: "§c用法：/train npc list、place <鍵> <角色包> [名稱]、move|remove <鍵>、name|title <鍵> <文字|->、service <鍵> fare|ticket|run <路線> [節數]|clear"
   none: "§c沒有 NPC：${0}"
   badKey: "§c鍵只能用小寫英文、數字與連字號（最長 40 字，不可用 driver- 開頭）：${0}"
   exists: "§e這個鍵已經在用：${0}"
@@ -428,6 +428,9 @@ npc:
   line: "§e${0} §7角色包 ${1}，${2} ${3} ${4} ${5}，服務 ${6}"
   noPlugin: "§e目前沒有 tokaNPC，NPC 不會顯示。"
   action:
+    ticket:
+      name: "購買乘車券"
+      text: "確認後賣一張乘車券"
     fare:
       name: "查詢車資"
       text: "告訴玩家車資、餘額以及是否免費"
@@ -435,11 +438,22 @@ npc:
       name: "呼叫列車"
       text: "讓固定路線的列車發車"
   button:
+    ticket: "購買乘車券"
     fare: "車資查詢"
     run: "呼叫列車"
   reply:
+    ticket:
+      done: "乘車券 1 張，{price} {currency}，{days} 天內有效。您現在有 {count} 張。"
+      busy: "上一筆購買還在處理，請稍候。"
+      toomany: "您的乘車券已經夠多了（{count} 張）。"
+      nomoney: "您的餘額不足，乘車券 {price} {currency}。"
+      refunded: "乘車券沒有存成功，款項已退回。"
+      unsettled: "付款結果尚未確認；如有扣款會自動退回。"
+      closed: "目前不販售乘車券。"
+      failed: "目前無法購買，沒有扣款。"
     fare:
       done: "車資是 {price} {currency}，您的餘額是 {balance}。"
+      ticket: "車資是 {price} {currency}，您的餘額是 {balance}。您有 {count} 張乘車券，上車時先用乘車券。"
       free: "您搭車免費。"
       nowallet: "目前不收車資。"
       closed: "這項服務目前沒有開放。"
@@ -454,3 +468,6 @@ npc:
       noworld: "路線所在的區域目前無法使用。"
       closed: "這項服務目前沒有開放。"
       failed: "目前無法發車，請稍後再試。"
+  ticket:
+    title: "購買乘車券"
+    content: "乘車券 1 張：${0} ${1}，${2} 天內有效。\n您的餘額 ${3}，目前持有 ${4} 張。"

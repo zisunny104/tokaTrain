@@ -72,7 +72,7 @@ final class Completion {
         sets.add(new CommandParameter[]{npc, word("step", "TokaTrainNpcDo", "move", "remove"), key});
         sets.add(new CommandParameter[]{npc, word("step", "TokaTrainNpcText", "name", "title"), key, text});
         var service = word("step", "TokaTrainNpcService", "service");
-        sets.add(new CommandParameter[]{npc, service, key, word("service", "TokaTrainNpcServiceName", "fare", "clear")});
+        sets.add(new CommandParameter[]{npc, service, key, word("service", "TokaTrainNpcServiceName", "fare", "ticket", "clear")});
         sets.add(new CommandParameter[]{npc, service, key, word("service", "TokaTrainNpcServiceRun", "run"),
                 named("route", "TokaTrainNpcRoute", routes), count});
 

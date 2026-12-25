@@ -96,10 +96,26 @@ public final class Main extends PluginBase {
         } catch (java.io.IOException failure) {
             getLogger().warning(failure.getMessage());
         }
-        npcs = new NpcLink(this, npcSettings, new Wallet(this));
+        var wallet = new Wallet(this);
+        var tickets = new TicketStore(getDataFolder().toPath().resolve("tickets.yml"));
+        try {
+            tickets.load();
+        } catch (java.io.IOException failure) {
+            getLogger().error("tickets.yml cannot be read; no ticket is sold or taken: " + failure.getMessage());
+        }
+        // A result that arrives after this plugin stopped is left open and settled at the next start.
+        var office = new TicketOffice(tickets, wallet, task -> {
+            if (!isEnabled()) return;
+            if (getServer().isPrimaryThread()) task.run();
+            else getServer().getScheduler().scheduleTask(this, task);
+        }, System::currentTimeMillis, () -> "ticket-" + java.util.UUID.randomUUID(), getLogger()::warning);
+        var questions = new TicketWindows();
+        getServer().getPluginManager().registerEvents(questions, this);
+        npcs = new NpcLink(this, npcSettings, wallet, tickets, office, questions);
         npcCommand = new NpcCommand(this, npcs);
         getServer().getPluginManager().registerEvents(npcs, this);
         npcs.start();
+        getServer().getScheduler().scheduleDelayedRepeatingTask(this, office::recover, 40, 1200);
         var completion = new Completion(this);
         completion.refresh();
         getServer().getScheduler().scheduleRepeatingTask(this, completion::refresh, 100);

@@ -241,7 +241,8 @@ final class NpcSettings {
     /** The result codes of an action that have a line in the language files. */
     static List<String> replies(String action) {
         return switch (action) {
-            case "fare" -> List.of("done", "free", "nowallet", "closed", "failed");
+            case "fare" -> List.of("done", "ticket", "free", "nowallet", "closed", "failed");
+            case "ticket" -> List.of("done", "busy", "toomany", "nomoney", "refunded", "unsettled", "closed", "failed");
             case "run" -> List.of("done", "cooldown", "here", "full", "noroute", "tooshort", "noworld", "closed", "failed");
             default -> List.of();
         };
