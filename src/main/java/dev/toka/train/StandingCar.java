@@ -661,6 +661,12 @@ final class StandingCar implements Listener {
         // The driver's chair: the second block of the first body, on the right of the way.
         double[] at = pose.point(body.length / 2 - 2, -1, 0);
         var chair = new cn.nukkit.level.Location(at[0], at[1] + 1, at[2], pose.yaw(), 0, level);
+        // tokaNPC makes a new entity when it reads a role again: the empty chair goes and the next one is seated.
+        if (attendant != null && attendant.passengers.isEmpty()) {
+            if (!attendant.closed) attendant.close();
+            attendant = null;
+            attendantTicks = 0;
+        }
         if (attendant != null && !attendant.closed) {
             carry(attendant, chair.x, chair.y, chair.z, chair.yaw);
             // Once a second tokaNPC is told where the role is now.
