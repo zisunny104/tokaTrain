@@ -49,9 +49,22 @@ public final class Main extends PluginBase {
     private NpcLink npcs;
     private NpcCommand npcCommand;
 
+    /** Adds what a new version brought to config.yml, keeping the owner's values. */
+    private void updateConfig() {
+        try (var template = getResource("config.yml")) {
+            var added = dev.toka.i18n.ConfigUpdate.apply(getDataFolder().toPath().resolve("config.yml"), template);
+            if (added.isEmpty()) return;
+            reloadConfig();
+            getLogger().info("config.yml: added " + added + ", previous file kept as config.yml.bak");
+        } catch (java.io.IOException | RuntimeException failure) {
+            getLogger().warning("config.yml: " + failure);
+        }
+    }
+
     @Override
     public void onLoad() {
         saveDefaultConfig();
+        updateConfig();
         try { PackInstaller.startup(getDataFolder().toPath(), getLogger()::warning); }
         catch (java.io.IOException e) { getLogger().warning(e.getMessage()); }
         loadModels();
