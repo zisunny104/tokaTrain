@@ -1,0 +1,198 @@
+package dev.toka.train;
+
+import cn.nukkit.Player;
+import cn.nukkit.event.EventHandler;
+import cn.nukkit.event.Listener;
+import cn.nukkit.event.level.LevelLoadEvent;
+import cn.nukkit.event.plugin.PluginEnableEvent;
+import cn.nukkit.level.Level;
+import cn.nukkit.level.Location;
+import cn.nukkit.plugin.Plugin;
+
+import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.function.BiFunction;
+import java.util.function.BiPredicate;
+import java.util.function.Function;
+
+/**
+ * The connection to tokaNPC, reached by reflection; without tokaNPC nothing happens. It offers the train actions to the
+ * roles and places the conductors of {@link NpcSettings}. tokaNPC forgets both when either plugin stops.
+ */
+final class NpcLink implements Listener {
+    private static final String NPC = "tokaNPC";
+    private final Main plugin;
+    private final NpcSettings settings;
+    private final Wallet wallet;
+    private final Cooldown runs = new Cooldown(System::currentTimeMillis);
+    /** The API of tokaNPC once it has been reached, else null. */
+    private Class<?> api;
+
+    NpcLink(Main plugin, NpcSettings settings, Wallet wallet) {
+        this.plugin = plugin;
+        this.settings = settings;
+        this.wallet = wallet;
+    }
+
+    NpcSettings settings() {
+        return settings;
+    }
+
+    @EventHandler public void onPluginEnable(PluginEnableEvent event) {
+        if (event.getPlugin().getName().equals(NPC)) plugin.getServer().getScheduler().scheduleTask(plugin, this::start);
+    }
+
+    /** A conductor in a world that was not there yet. */
+    @EventHandler public void onLevelLoad(LevelLoadEvent event) {
+        String world = event.getLevel().getFolderName();
+        plugin.getServer().getScheduler().scheduleTask(plugin, () -> settings.conductors().forEach((key, one) -> {
+            if (one.world().equals(world)) place(key);
+        }));
+    }
+
+    /** Registers the actions and places the conductors, if tokaNPC runs. */
+    void start() {
+        Plugin npc = plugin.getServer().getPluginManager().getPlugin(NPC);
+        if (npc == null || !npc.isEnabled()) return;
+        try {
+            api = Class.forName("dev.toka.npc.Main", true, npc.getClass().getClassLoader());
+            register();
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
+            warn(failure);
+            api = null;
+            return;
+        }
+        placeAll();
+    }
+
+    /** Shows every conductor again, after a change of the settings or the language. */
+    void placeAll() {
+        settings.conductors().keySet().forEach(this::place);
+    }
+
+    /** Shows one conductor as it is set now. False when it cannot be shown, which the log explains. */
+    boolean place(String key) {
+        NpcSettings.Conductor one = settings.conductors().get(key);
+        if (!available() || one == null) return false;
+        Level level = plugin.getServer().getLevelByName(one.world());
+        if (level == null) return false;
+        try {
+            api.getMethod("placeRole", Plugin.class, String.class, String.class, Location.class, Map.class).invoke(null, plugin, key,
+                    one.pack(), new Location(one.x(), one.y(), one.z(), one.yaw(), 0, level), NpcSettings.overrides(one, plugin::text));
+            return true;
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
+            warn(failure);
+            return false;
+        }
+    }
+
+    void remove(String key) {
+        if (!available()) return;
+        try {
+            api.getMethod("removeRole", Plugin.class, String.class).invoke(null, plugin, key);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
+            warn(failure);
+        }
+    }
+
+    /** Whether tokaNPC can be called now. */
+    boolean available() {
+        Plugin npc = plugin.getServer().getPluginManager().getPlugin(NPC);
+        return api != null && npc != null && npc.isEnabled();
+    }
+
+    Class<?> api() {
+        return api;
+    }
+
+    private void warn(Throwable failure) {
+        Throwable cause = failure.getCause() == null ? failure : failure.getCause();
+        plugin.getLogger().warning(NPC + ": " + cause);
+    }
+
+    private void register() throws ReflectiveOperationException {
+        offer("fare", new String[0], new String[0], this::usable, (player, args) -> done(fare(player)));
+        offer("run", new String[]{"route"}, new String[]{"cars"}, this::usable, (player, args) -> done(run(player, args)));
+        var check = api.getMethod("registerActionCheck", Plugin.class, String.class, Function.class);
+        Function<Map<String, String>, String> route = args -> plugin.routes().get(args.get("route")) == null
+                ? plugin.text("result.NO_ROUTE") : args.containsKey("cars") && !args.get("cars").matches("\\d{1,2}")
+                ? plugin.text("cmd.cartUsage") : null;
+        check.invoke(null, plugin, "train.run", route);
+    }
+
+    private void offer(String id, String[] required, String[] optional, BiPredicate<Player, Map<String, String>> available,
+                       BiFunction<Player, Map<String, String>, CompletionStage<Map<String, String>>> run) throws ReflectiveOperationException {
+        api.getMethod("registerAction", Plugin.class, String.class, String.class, String.class, String[].class, String[].class, BiPredicate.class, BiFunction.class)
+                .invoke(null, plugin, "train." + id, plugin.text("npc.action." + id + ".name"), plugin.text("npc.action." + id + ".text"),
+                        required, optional, available, run);
+    }
+
+    private boolean usable(Player player, Map<String, String> args) {
+        return player.hasPermission("tokatrain.use");
+    }
+
+    private static CompletionStage<Map<String, String>> done(Map<String, String> result) {
+        return CompletableFuture.completedFuture(result);
+    }
+
+    /** What a ride costs this player and what they have. */
+    Map<String, String> fare(Player player) {
+        if (!player.hasPermission("tokatrain.use")) return Map.of("result", "closed");
+        long price = plugin.getConfig().getLong("fare.price", 5);
+        if (price <= 0 || player.hasPermission("tokatrain.free")) return Map.of("result", "free");
+        if (!wallet.present()) return Map.of("result", "nowallet");
+        String currency = plugin.getConfig().getString("fare.currency", "money");
+        Long balance = wallet.balance(player.getUniqueId(), currency);
+        if (balance == null) return Map.of("result", "failed");
+        var out = new LinkedHashMap<String, String>();
+        out.put("result", "done");
+        out.put("price", Long.toString(price));
+        out.put("currency", wallet.name(currency));
+        out.put("balance", Long.toString(balance));
+        return out;
+    }
+
+    /** Calls a train at the start of a route, by the same rules as /cart run, once per player in a while. */
+    Map<String, String> run(Player player, Map<String, String> args) {
+        if (!player.hasPermission("tokatrain.use")) return Map.of("result", "closed");
+        long left = runs.left(player.getUniqueId());
+        if (left > 0) return Map.of("result", "cooldown", "seconds", Long.toString(left));
+        int cars;
+        try {
+            cars = Integer.parseInt(args.getOrDefault("cars", "1"));
+        } catch (NumberFormatException wrong) {
+            return Map.of("result", "failed");
+        }
+        Trains.Result result = plugin.trains().run(args.get("route"), cars);
+        if (result == Trains.Result.OK) runs.start(player.getUniqueId(), plugin.getConfig().getLong("npc.run-cooldown", 60));
+        return Map.of("result", code(result));
+    }
+
+    static String code(Trains.Result result) {
+        return switch (result) {
+            case OK -> "done";
+            case HERE -> "here";
+            case FULL -> "full";
+            case NO_ROUTE -> "noroute";
+            case TOO_SHORT -> "tooshort";
+            case NO_WORLD -> "noworld";
+            default -> "failed";
+        };
+    }
+
+    /** Reloads npcs.yml for /train reload. */
+    void reload() {
+        var before = java.util.List.copyOf(settings.conductors().keySet());
+        try {
+            settings.load();
+        } catch (IOException failure) {
+            plugin.getLogger().warning(failure.getMessage());
+            return;
+        }
+        before.stream().filter(key -> !settings.conductors().containsKey(key)).forEach(this::remove);
+        start();
+    }
+}

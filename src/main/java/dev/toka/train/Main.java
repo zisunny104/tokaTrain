@@ -46,6 +46,8 @@ public final class Main extends PluginBase {
     private Cars cars;
     private DriverHotbar hotbar;
     private RailBuilder builder;
+    private NpcLink npcs;
+    private NpcCommand npcCommand;
 
     @Override
     public void onLoad() {
@@ -88,6 +90,16 @@ public final class Main extends PluginBase {
             if (!signs.register()) getLogger().warning(messages.text("sign.noService"));
         }, 1);
         getServer().getPluginManager().registerEvents(new Fares(this), this);
+        var npcSettings = new NpcSettings(getDataFolder().toPath().resolve("npcs.yml"));
+        try {
+            npcSettings.load();
+        } catch (java.io.IOException failure) {
+            getLogger().warning(failure.getMessage());
+        }
+        npcs = new NpcLink(this, npcSettings, new Wallet(this));
+        npcCommand = new NpcCommand(this, npcs);
+        getServer().getPluginManager().registerEvents(npcs, this);
+        npcs.start();
         var completion = new Completion(this);
         completion.refresh();
         getServer().getScheduler().scheduleRepeatingTask(this, completion::refresh, 100);
@@ -122,6 +134,14 @@ public final class Main extends PluginBase {
 
     String language() {
         return messages.language();
+    }
+
+    NpcCommand npcCommand() {
+        return npcCommand;
+    }
+
+    NpcSettings npcSettings() {
+        return npcs.settings();
     }
 
     Routes routes() {
@@ -231,6 +251,7 @@ public final class Main extends PluginBase {
                     else tell(sender, "cmd.playerOnly");
                 }
                 case "switch" -> switches.command(sender, args);
+                case "npc" -> npcCommand.run(sender, args);
                 case "reload" -> {
                     loadModels();
                     reloadConfig();
@@ -239,6 +260,7 @@ public final class Main extends PluginBase {
                     routes.load();
                     switches.reload();
                     signs.relabel();
+                    npcs.reload();
                     writeStatus();
                     tell(sender, "reloaded");
                 }

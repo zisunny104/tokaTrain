@@ -24,6 +24,7 @@ help:
     - "§e/train build pick §7- §bBreak for the start, click for the end; the way is worked out"
     - "§e/train build to §7- §bAfter start, stand at the far end facing onward: the way there is worked out"
     - "§e/train build back|confirm|cancel|undo §7- §bStep back / lay it / drop it / undo the last"
+    - "§e/train npc list|place|move|remove|name|title|service §7- §bConductor NPCs (needs tokaNPC)"
     - "§e/train admin|reload §7- §bAdministration window / read again"
   cartUser:
     - "§e=== Minecart trains ==="
@@ -414,3 +415,42 @@ place:
 callSign:
   name: "Minecart"
   guide: "Click a minecart sign to call a train; the fare is taken when boarding, sneak to get off.\nLine 1 cart, line 2 the number of cars, e.g. 3.\nLine 3 may give the direction (N, S, E, W), line 4 a recorded route (/cart list); both may be empty.\nRedstone power calls a train too; then line 3 or 4 is needed, except at a terminus.\nThe train stops at the nearest rail; to pick the spot, stand on the rail, type /cart bind and click the sign."
+npc:
+  usage: "§cUsage: /train npc list, place <key> <pack> [name], move|remove <key>, name|title <key> <text|->, service <key> fare|run <route> [cars]|clear"
+  none: "§cNo NPC: ${0}"
+  badKey: "§cA key uses lowercase letters, digits and hyphens (up to 40, not beginning with driver-): ${0}"
+  exists: "§eThis key is already in use: ${0}"
+  saved: "§aSaved and showing NPC ${0}."
+  savedOnly: "§aSaved NPC ${0}. §etokaNPC is not running; it shows once tokaNPC starts."
+  refused: "§eSaved NPC ${0}, but tokaNPC cannot show it (check the role pack and the world; see the console)."
+  removed: "§aRemoved NPC ${0}."
+  empty: "§7No NPCs are set up yet."
+  line: "§e${0} §7pack ${1}, ${2} ${3} ${4} ${5}, services ${6}"
+  noPlugin: "§etokaNPC is not running; NPCs are not shown."
+  action:
+    fare:
+      name: "Fare"
+      text: "Tells the player the fare, their balance and whether they ride free"
+    run:
+      name: "Call a train"
+      text: "Sends a train off on a recorded route"
+  button:
+    fare: "Fare"
+    run: "Call a train"
+  reply:
+    fare:
+      done: "The fare is {price} {currency}; your balance is {balance}."
+      free: "You ride for free."
+      nowallet: "No fare is charged at the moment."
+      closed: "This service is not open."
+      failed: "Your balance cannot be read right now. Please try again later."
+    run:
+      done: "A train is on its way. Please wait."
+      cooldown: "Please wait {seconds} more seconds."
+      here: "The train is already here."
+      full: "All trains are in use. Please try again later."
+      noroute: "There is no such route."
+      tooshort: "The track is too short to send a train."
+      noworld: "The area of this route is not available."
+      closed: "This service is not open."
+      failed: "A train cannot be sent right now. Please try again later."

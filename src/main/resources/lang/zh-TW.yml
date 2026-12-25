@@ -24,6 +24,7 @@ help:
     - "§e/train build pick §7- §b破壞＝起點、點擊＝終點，自動算路徑"
     - "§e/train build to §7- §bstart 之後走到終點、面向行進方向輸入，自動算出路徑"
     - "§e/train build back|confirm|cancel|undo §7- §b退一步／建造／放棄／復原上次建造"
+    - "§e/train npc list|place|move|remove|name|title|service §7- §b列車長等 NPC（需 tokaNPC）"
     - "§e/train admin|reload §7- §b管理視窗／重新讀取"
   cartUser:
     - "§e=== 礦車列車 ==="
@@ -414,3 +415,42 @@ place:
 callSign:
   name: "礦車"
   guide: "點礦車牌呼叫列車，上車時扣車資，潛行下車。\n建立：第一行寫 cart，第二行寫節數，例如 3。\n第三行可寫開往方向（N、S、E、W），第四行可寫錄好的路線名稱（/cart list 查詢），都可留空。\n紅石通電也會叫車，這時第三或第四行要寫（盡頭站除外）。\n停靠在最近的鐵軌；要指定位置，站在鐵軌上輸入 /cart bind 再點告示牌。"
+npc:
+  usage: "§c用法：/train npc list、place <鍵> <角色包> [名稱]、move|remove <鍵>、name|title <鍵> <文字|->、service <鍵> fare|run <路線> [節數]|clear"
+  none: "§c沒有 NPC：${0}"
+  badKey: "§c鍵只能用小寫英文、數字與連字號（最長 40 字，不可用 driver- 開頭）：${0}"
+  exists: "§e這個鍵已經在用：${0}"
+  saved: "§a已儲存並顯示 NPC ${0}。"
+  savedOnly: "§a已儲存 NPC ${0}。§e目前沒有 tokaNPC，啟用後才會顯示。"
+  refused: "§e已儲存 NPC ${0}，但 tokaNPC 無法顯示（請確認角色包與世界，詳見後台）。"
+  removed: "§a已移除 NPC ${0}。"
+  empty: "§7還沒有設定任何 NPC。"
+  line: "§e${0} §7角色包 ${1}，${2} ${3} ${4} ${5}，服務 ${6}"
+  noPlugin: "§e目前沒有 tokaNPC，NPC 不會顯示。"
+  action:
+    fare:
+      name: "查詢車資"
+      text: "告訴玩家車資、餘額以及是否免費"
+    run:
+      name: "呼叫列車"
+      text: "讓固定路線的列車發車"
+  button:
+    fare: "車資查詢"
+    run: "呼叫列車"
+  reply:
+    fare:
+      done: "車資是 {price} {currency}，您的餘額是 {balance}。"
+      free: "您搭車免費。"
+      nowallet: "目前不收車資。"
+      closed: "這項服務目前沒有開放。"
+      failed: "目前查不到您的餘額，請稍後再試。"
+    run:
+      done: "列車已發車，請稍候。"
+      cooldown: "請再等 {seconds} 秒。"
+      here: "列車已停靠本站。"
+      full: "目前班次已滿，請稍後再試。"
+      noroute: "目前沒有這條路線。"
+      tooshort: "軌道不夠長，無法發車。"
+      noworld: "路線所在的區域目前無法使用。"
+      closed: "這項服務目前沒有開放。"
+      failed: "目前無法發車，請稍後再試。"

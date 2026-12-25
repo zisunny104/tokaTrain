@@ -1,9 +1,9 @@
 name: tokaTrain
 main: dev.toka.train.Main
-version: "0.28.1"
+version: "0.29.0"
 api: ["1.0.4"]
 load: POSTWORLD
-softdepend: [tokaEconomy, tokaSigns, tokaDisplay, tokaLand, BoundingBoxAPI]
+softdepend: [tokaEconomy, tokaSigns, tokaDisplay, tokaLand, BoundingBoxAPI, tokaNPC]
 permissions:
   tokatrain.use:
     description: 用告示牌呼叫礦車、查看路線

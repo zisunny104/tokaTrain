@@ -18,6 +18,21 @@
 - **整列一體**：管理員攻擊任一節車廂即收回整列；車上有人時無法收回（改用 `/cart clear`），一般玩家無法破壞。乘客的移動輸入不影響列車。
 - **自動收回**：閒置無人、抵達終點、鐵軌被拆、前方區塊未載入或長時間受阻時收回列車。
 
+## NPC（需 tokaNPC）
+
+列車長、站務員等角色在 tokaTrain 這邊設定，不需要逐一修改 tokaNPC。角色的外型來自 tokaNPC 已安裝的角色包，名稱、頭銜、位置與服務存在 `plugins/tokaTrain/npcs.yml`。沒有 tokaNPC 時其他功能照常。
+
+| 指令（`tokatrain.admin`） | 說明 |
+| --- | --- |
+| `/train npc place <鍵> <角色包> [名稱]` | 放在腳下，面向自己的方向 |
+| `/train npc service <鍵> fare` | 加上車資查詢 |
+| `/train npc service <鍵> run <路線> [節數]` | 加上呼叫固定路線的列車 |
+| `/train npc service <鍵> clear` | 清除服務，改用角色包原本的內容 |
+| `/train npc name\|title <鍵> <文字\|->` | 名稱、頭銜，`-` 還原 |
+| `/train npc move\|remove <鍵>`、`/train npc list` | 移到腳下、移除、清單 |
+
+一項服務時點一下就執行，多項時開選單。這些動作（`train.fare`、`train.run`，參數 `route`、`cars`）也可寫在任何角色包裡；叫車需 `tokatrain.use`，同一位玩家每 `npc.run-cooldown` 秒一次。
+
 ## 車組
 
 停站用的實體方塊車廂，本身不會行駛（會行駛的是下節的實體外觀車廂）。可同時放多組。每節車身 11 格加兩端各 1 格連接，寬 3；地板放在鐵軌那一層（站上去比鐵軌高一格），地板以上含車頂三格；側面兩個門各寬兩格。多節相接時中間可以走通，整組兩端封閉。

@@ -39,5 +39,9 @@ build-support: 98
 fare:
   price: 5
   currency: money
+# tokaNPC 角色的服務（角色用 /train npc 擺放與設定，存在 npcs.yml）。
+npc:
+  # 同一位玩家用角色叫車的最短間隔（秒）。
+  run-cooldown: 60
 # 告示牌尋找最近鐵軌的半徑。
 sign-search-radius: 4

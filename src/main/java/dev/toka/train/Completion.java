@@ -16,6 +16,7 @@ final class Completion {
     private final Main plugin;
     private List<String> shown;
     private List<String> shownModels;
+    private List<String> shownNpcs;
 
     Completion(Main plugin) {
         this.plugin = plugin;
@@ -24,10 +25,16 @@ final class Completion {
     void refresh() {
         List<String> routes = plugin.routes().names();
         List<String> models = List.copyOf(plugin.models().entries().keySet());
-        if (routes.equals(shown) && models.equals(shownModels)) return;
+        List<String> keys = List.copyOf(plugin.npcSettings().conductors().keySet());
+        List<String> packs = plugin.npcCommand().packs();
+        var npcs = new ArrayList<>(keys);
+        npcs.add("|");
+        npcs.addAll(packs);
+        if (routes.equals(shown) && models.equals(shownModels) && npcs.equals(shownNpcs)) return;
         if (!(plugin.getCommand("train") instanceof Command train) || !(plugin.getCommand("cart") instanceof Command cart)) return;
         shown = List.copyOf(routes);
         shownModels = models;
+        shownNpcs = npcs;
         var count = CommandParameter.newType("cars", true, CommandParamType.INT);
         var number = CommandParameter.newType("number", true, CommandParamType.INT);
         var page = CommandParameter.newType("page", true, CommandParamType.INT);
@@ -55,6 +62,19 @@ final class Completion {
         sets.add(new CommandParameter[]{build, word("step", "TokaTrainBuildShift", "shift"),
                 word("side", "TokaTrainBuildShiftSide", "left", "right"), CommandParameter.newType("blocks", true, CommandParamType.INT)});
         sets.add(new CommandParameter[]{build, word("step", "TokaTrainBuildDo", "start", "to", "pick", "back", "confirm", "cancel", "undo")});
+
+        var npc = word("action", "TokaTrainNpc", "npc");
+        var key = named("key", "TokaTrainNpcKey", keys);
+        var text = CommandParameter.newType("text", CommandParamType.RAWTEXT);
+        sets.add(new CommandParameter[]{npc, word("step", "TokaTrainNpcList", "list")});
+        sets.add(new CommandParameter[]{npc, word("step", "TokaTrainNpcPlace", "place"), CommandParameter.newType("key", CommandParamType.STRING),
+                named("pack", "TokaTrainNpcPack", packs), CommandParameter.newType("name", true, CommandParamType.RAWTEXT)});
+        sets.add(new CommandParameter[]{npc, word("step", "TokaTrainNpcDo", "move", "remove"), key});
+        sets.add(new CommandParameter[]{npc, word("step", "TokaTrainNpcText", "name", "title"), key, text});
+        var service = word("step", "TokaTrainNpcService", "service");
+        sets.add(new CommandParameter[]{npc, service, key, word("service", "TokaTrainNpcServiceName", "fare", "clear")});
+        sets.add(new CommandParameter[]{npc, service, key, word("service", "TokaTrainNpcServiceRun", "run"),
+                named("route", "TokaTrainNpcRoute", routes), count});
 
         var lines = new ArrayList<CommandParameter[]>();
         lines.add(new CommandParameter[]{word("action", "TokaCartHelpPage", "help"), page});
