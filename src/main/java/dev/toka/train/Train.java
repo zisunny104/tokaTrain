@@ -21,6 +21,8 @@ final class Train {
 
     private final Power power;
     private boolean held;
+    /** Set when the head reaches a stop on the way, until it is asked for. */
+    private boolean reached;
     private double start;
 
     final Level level;
@@ -92,9 +94,17 @@ final class Train {
             if (stop.getKey() <= from || stop.getKey() > to) continue;
             head = stop.getKey();
             waiting = stop.getValue();
+            reached |= from >= 0;
             it.remove();
             return;
         }
+    }
+
+    /** Where the train has just come to a stop, once for each stop; else null. */
+    Line.Point reached() {
+        if (!reached) return null;
+        reached = false;
+        return line.at(head);
     }
 
     /** False when the train is finished and has to be removed. */

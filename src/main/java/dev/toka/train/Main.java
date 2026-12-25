@@ -152,6 +152,10 @@ public final class Main extends PluginBase {
         return messages.language();
     }
 
+    NpcLink npcs() {
+        return npcs;
+    }
+
     NpcCommand npcCommand() {
         return npcCommand;
     }

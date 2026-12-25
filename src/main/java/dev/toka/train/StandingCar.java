@@ -65,6 +65,14 @@ final class StandingCar implements Listener {
     private boolean waiting;
     /** Set when some entity of a halted set could not be made, its chunk not being loaded. */
     private boolean incomplete;
+    /** Whether the run under way was started with nobody at the desk. */
+    private boolean byItself;
+    /**
+     * The seat of the driver NPC. It is kept apart from {@link #seats} and its {@code driver} stays false, so nothing
+     * takes it for somebody at the desk: the train keeps running by itself.
+     */
+    private CarSeat attendant;
+    private int attendantTicks;
     /** Who sat in the driver's chair last, to be given it back when boarding a halted set. */
     private String lastDriver = "";
     /** Who has the state of the train at the top of the screen. */
@@ -638,8 +646,61 @@ final class StandingCar implements Listener {
         seats.clear();
     }
 
+    /**
+     * Keeps the driver NPC at the desk while the set runs by itself and no player is there, and takes it away
+     * otherwise. Without tokaNPC, or with the driver NPC turned off, this does nothing.
+     */
+    private void attendant(Level level) {
+        NpcLink npcs = plugin.npcs();
+        if (npcs == null) return;
+        if (!byItself || !held() || drive.manual || driver() != null || ahead != null || npcs.settings().driverPack().isEmpty()) {
+            dismissAttendant();
+            return;
+        }
+        CarPath.Pose pose = poseOf(0);
+        // The driver's chair: the second block of the first body, on the right of the way.
+        double[] at = pose.point(body.length / 2 - 2, -1, 0);
+        var chair = new cn.nukkit.level.Location(at[0], at[1] + 1, at[2], pose.yaw(), 0, level);
+        if (attendant != null && !attendant.closed) {
+            carry(attendant, chair.x, chair.y, chair.z, chair.yaw);
+            // Once a second tokaNPC is told where the role is now.
+            if (++attendantTicks % 20 == 0) {
+                npcs.moveDriver(name(), chair);
+                carry(attendant, chair.x, chair.y, chair.z, chair.yaw);
+            }
+            return;
+        }
+        // Not tried on every tick: the chunk may be away, or the role pack missing.
+        if (attendantTicks++ % 40 != 0 || chairSpot() == null) return;
+        var chunk = level.getChunkIfLoaded(chair.getFloorX() >> 4, chair.getFloorZ() >> 4);
+        if (chunk == null) return;
+        cn.nukkit.entity.Entity npc = npcs.driver(name(), chair);
+        if (npc == null || npc.riding != null) return;
+        Double height = settings().seatHeight();
+        attendant = new CarSeat(plugin, this, chunk, cn.nukkit.entity.Entity.getDefaultNBT(chair), aisle(pose, body.length / 2 - 2),
+                height != null ? height.floatValue() : (float) plugin.getConfig().getDouble("seat-height", 1.5));
+        attendant.spawnToAll();
+        if (attendant.mountEntity(npc)) attendant.scheduleUpdate();
+        else dismissAttendant();
+    }
+
+    /** The driver's chair of this model, or null when it has none. */
+    private CarLayout.Spot chairSpot() {
+        return CarLayout.spots(place.heading(), place.cars(), body, doubleCab()).stream()
+                .filter(CarLayout.Spot::driver).findFirst().orElse(null);
+    }
+
+    private void dismissAttendant() {
+        if (attendant == null) return;
+        if (!attendant.closed) attendant.close();
+        attendant = null;
+        attendantTicks = 0;
+        plugin.npcs().removeDriver(name());
+    }
+
     /** Drops the run altogether. */
     private void discard() {
+        dismissAttendant();
         stopTask();
         drive = null;
         riders.clear();
@@ -1201,6 +1262,7 @@ final class StandingCar implements Listener {
         if (drive != null) {
             // Halted on the line: drive on from the same run, reading the switches ahead as they are now.
             drive.manual = driver() != null;
+            byItself = !drive.manual;
             drive.resume();
             if (drive.manual) power(driver());
             running = plugin.getServer().getScheduler().scheduleRepeatingTask(plugin, this::move, 1);
@@ -1233,6 +1295,7 @@ final class StandingCar implements Listener {
         for (StandingCar set : units) set.drive = drive;
         // With nobody at the desk, as when started by command, it runs by itself.
         drive.manual = driver() != null;
+        byItself = !drive.manual;
         if (drive.manual) {
             driver().seat().lever = 0;
             power(driver());
@@ -1576,6 +1639,7 @@ final class StandingCar implements Listener {
             set.waiting = waiting;
             set.follow();
         }
+        attendant(level);
         switch (state) {
             case STOPPED -> halt(gone ? "noDriver" : "braked");
             case ARRIVED -> {
@@ -1614,6 +1678,7 @@ final class StandingCar implements Listener {
 
     /** Leaves the set standing on the line as it is, and says why. */
     private void halt(String why) {
+        dismissAttendant();
         stopTask();
         drive.speed = 0;
         reason = why;
@@ -1678,6 +1743,7 @@ final class StandingCar implements Listener {
 
     /** Stands as blocks again where {@link #arrive} has found room. */
     private void settle(Level level) {
+        dismissAttendant();
         drive = null;
         open = 0;
         write();
@@ -1699,6 +1765,7 @@ final class StandingCar implements Listener {
         stepAside(level);
         hide();
         refresh();
+        if (ahead == null && plugin.npcs() != null) plugin.npcs().arrived(level, at(place.origin()));
     }
 
     /** Whoever stood where the blocks have just been built is put in the way through. */
@@ -1767,6 +1834,7 @@ final class StandingCar implements Listener {
         if (!drive.back()) return Result.NO_BACK;
         // Nobody's lever is in this: it goes there by itself.
         drive.manual = false;
+        byItself = false;
         running = plugin.getServer().getScheduler().scheduleRepeatingTask(plugin, this::move, 1);
         return Result.OK;
     }

@@ -166,7 +166,11 @@ final class Trains {
                 if (!train.tick(speed, trains)) {
                     train.remove();
                     it.remove();
+                    continue;
                 }
+                Line.Point stop = train.reached();
+                if (stop != null && plugin.npcs() != null)
+                    plugin.npcs().arrived(train.level, new cn.nukkit.math.Vector3(stop.x(), stop.y(), stop.z()));
             }
         }
         if (ticks % 20 == 0) {

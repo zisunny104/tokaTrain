@@ -24,7 +24,7 @@ help:
     - "§e/train build pick §7- §bBreak for the start, click for the end; the way is worked out"
     - "§e/train build to §7- §bAfter start, stand at the far end facing onward: the way there is worked out"
     - "§e/train build back|confirm|cancel|undo §7- §bStep back / lay it / drop it / undo the last"
-    - "§e/train npc list|place|move|remove|name|title|service §7- §bConductor NPCs (needs tokaNPC)"
+    - "§e/train npc list|place|move|remove|name|title|service|driver §7- §bConductor NPCs (needs tokaNPC)"
     - "§e/train admin|reload §7- §bAdministration window / read again"
   cartUser:
     - "§e=== Minecart trains ==="
@@ -417,7 +417,7 @@ callSign:
   name: "Minecart"
   guide: "Click a minecart sign to call a train; the fare is taken when boarding, sneak to get off.\nLine 1 cart, line 2 the number of cars, e.g. 3.\nLine 3 may give the direction (N, S, E, W), line 4 a recorded route (/cart list); both may be empty.\nRedstone power calls a train too; then line 3 or 4 is needed, except at a terminus.\nThe train stops at the nearest rail; to pick the spot, stand on the rail, type /cart bind and click the sign."
 npc:
-  usage: "§cUsage: /train npc list, place <key> <pack> [name], move|remove <key>, name|title <key> <text|->, service <key> fare|ticket|run <route> [cars]|clear"
+  usage: "§cUsage: /train npc list, place <key> <pack> [name], move|remove <key>, name|title <key> <text|->, service <key> fare|ticket|run <route> [cars]|clear, driver <pack|off> [name]"
   none: "§cNo NPC: ${0}"
   badKey: "§cA key uses lowercase letters, digits and hyphens (up to 40, not beginning with driver-): ${0}"
   exists: "§eThis key is already in use: ${0}"
@@ -427,6 +427,8 @@ npc:
   removed: "§aRemoved NPC ${0}."
   empty: "§7No NPCs are set up yet."
   line: "§e${0} §7pack ${1}, ${2} ${3} ${4} ${5}, services ${6}"
+  driverOn: "§aTrains running by themselves now show a driver NPC."
+  driverOff: "§aThe driver NPC is off."
   noPlugin: "§etokaNPC is not running; NPCs are not shown."
   action:
     ticket:

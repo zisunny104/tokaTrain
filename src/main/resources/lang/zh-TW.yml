@@ -24,7 +24,7 @@ help:
     - "§e/train build pick §7- §b破壞＝起點、點擊＝終點，自動算路徑"
     - "§e/train build to §7- §bstart 之後走到終點、面向行進方向輸入，自動算出路徑"
     - "§e/train build back|confirm|cancel|undo §7- §b退一步／建造／放棄／復原上次建造"
-    - "§e/train npc list|place|move|remove|name|title|service §7- §b列車長等 NPC（需 tokaNPC）"
+    - "§e/train npc list|place|move|remove|name|title|service|driver §7- §b列車長等 NPC（需 tokaNPC）"
     - "§e/train admin|reload §7- §b管理視窗／重新讀取"
   cartUser:
     - "§e=== 礦車列車 ==="
@@ -417,7 +417,7 @@ callSign:
   name: "礦車"
   guide: "點礦車牌呼叫列車，上車時扣車資，潛行下車。\n建立：第一行寫 cart，第二行寫節數，例如 3。\n第三行可寫開往方向（N、S、E、W），第四行可寫錄好的路線名稱（/cart list 查詢），都可留空。\n紅石通電也會叫車，這時第三或第四行要寫（盡頭站除外）。\n停靠在最近的鐵軌；要指定位置，站在鐵軌上輸入 /cart bind 再點告示牌。"
 npc:
-  usage: "§c用法：/train npc list、place <鍵> <角色包> [名稱]、move|remove <鍵>、name|title <鍵> <文字|->、service <鍵> fare|ticket|run <路線> [節數]|clear"
+  usage: "§c用法：/train npc list、place <鍵> <角色包> [名稱]、move|remove <鍵>、name|title <鍵> <文字|->、service <鍵> fare|ticket|run <路線> [節數]|clear、driver <角色包|off> [名稱]"
   none: "§c沒有 NPC：${0}"
   badKey: "§c鍵只能用小寫英文、數字與連字號（最長 40 字，不可用 driver- 開頭）：${0}"
   exists: "§e這個鍵已經在用：${0}"
@@ -427,6 +427,8 @@ npc:
   removed: "§a已移除 NPC ${0}。"
   empty: "§7還沒有設定任何 NPC。"
   line: "§e${0} §7角色包 ${1}，${2} ${3} ${4} ${5}，服務 ${6}"
+  driverOn: "§a自動行駛的列車會顯示駕駛 NPC。"
+  driverOff: "§a已關閉駕駛 NPC。"
   noPlugin: "§e目前沒有 tokaNPC，NPC 不會顯示。"
   action:
     ticket:

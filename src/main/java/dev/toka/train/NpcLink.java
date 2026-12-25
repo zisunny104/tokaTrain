@@ -1,6 +1,7 @@
 package dev.toka.train;
 
 import cn.nukkit.Player;
+import cn.nukkit.entity.Entity;
 import cn.nukkit.event.EventHandler;
 import cn.nukkit.event.Listener;
 import cn.nukkit.event.level.LevelLoadEvent;
@@ -31,6 +32,8 @@ final class NpcLink implements Listener {
     private final TicketOffice office;
     private final TicketWindows windows;
     private final Cooldown runs = new Cooldown(System::currentTimeMillis);
+    /** The last failure to show a driver NPC, so that it is logged once. */
+    private String driverFailure = "";
     /** The API of tokaNPC once it has been reached, else null. */
     private Class<?> api;
 
@@ -103,6 +106,71 @@ final class NpcLink implements Listener {
         } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
             warn(failure);
         }
+    }
+
+    /**
+     * Shows the driver NPC of a set and hands back its entity, to be seated at the desk. Null when it is turned off,
+     * tokaNPC is not there or the role cannot be shown. A click on it only says the greeting of its role pack.
+     *
+     * @param set the name of the set, such as car-2
+     */
+    Entity driver(String set, Location at) {
+        if (settings.driverPack().isEmpty() || !available()) return null;
+        try {
+            String key = "driver-" + set;
+            Entity shown = (Entity) api.getMethod("roleEntity", Plugin.class, String.class).invoke(null, plugin, key);
+            if (shown != null) return shown;
+            var overrides = new LinkedHashMap<String, Object>();
+            overrides.put("look-at-player", false);
+            overrides.put("buttons", java.util.List.of());
+            overrides.put("reactions", java.util.List.of());
+            if (!settings.driverName().isEmpty()) overrides.put("name", settings.driverName());
+            api.getMethod("placeRole", Plugin.class, String.class, String.class, Location.class, Map.class)
+                    .invoke(null, plugin, key, settings.driverPack(), at, overrides);
+            return (Entity) api.getMethod("roleEntity", Plugin.class, String.class).invoke(null, plugin, key);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
+            // Asked for again and again while a train runs: the same trouble is only said once.
+            String what = String.valueOf(failure.getCause() == null ? failure : failure.getCause());
+            if (!what.equals(driverFailure)) warn(failure);
+            driverFailure = what;
+            return null;
+        }
+    }
+
+    /** Keeps the place of a driver NPC up with its train, so that tokaNPC does not drop it for the chunk left behind. */
+    void moveDriver(String set, Location to) {
+        if (!available()) return;
+        try {
+            api.getMethod("moveRole", Plugin.class, String.class, Location.class).invoke(null, plugin, "driver-" + set, to);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
+            warn(failure);
+        }
+    }
+
+    void removeDriver(String set) {
+        remove("driver-" + set);
+    }
+
+    /** How near, in blocks, a conductor is to an arriving train to notice it, and a player to the conductor. */
+    private static final double ARRIVAL_REACH = 24;
+
+    /** Tells the conductors near a train that has come to a stop: their role packs may react to {@code train.arrive}. */
+    void arrived(Level level, cn.nukkit.math.Vector3 at) {
+        if (!available()) return;
+        settings.conductors().forEach((key, one) -> {
+            var here = new cn.nukkit.math.Vector3(one.x(), one.y(), one.z());
+            if (!one.world().equals(level.getFolderName()) || here.distanceSquared(at) > ARRIVAL_REACH * ARRIVAL_REACH) return;
+            for (Player player : level.getPlayers().values()) {
+                if (player.distanceSquared(here) > ARRIVAL_REACH * ARRIVAL_REACH) continue;
+                try {
+                    api.getMethod("react", String.class, Player.class, String.class)
+                            .invoke(null, "tokatrain:" + key, player, "train.arrive");
+                } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
+                    warn(failure);
+                    return;
+                }
+            }
+        });
     }
 
     /** Whether tokaNPC can be called now. */

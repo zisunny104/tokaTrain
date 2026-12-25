@@ -67,6 +67,10 @@ final class Completion {
         var key = named("key", "TokaTrainNpcKey", keys);
         var text = CommandParameter.newType("text", CommandParamType.RAWTEXT);
         sets.add(new CommandParameter[]{npc, word("step", "TokaTrainNpcList", "list")});
+        var driverStep = word("step", "TokaTrainNpcDriver", "driver");
+        sets.add(new CommandParameter[]{npc, driverStep, word("off", "TokaTrainNpcDriverOff", "off")});
+        sets.add(new CommandParameter[]{npc, driverStep, named("pack", "TokaTrainNpcDriverPack", packs),
+                CommandParameter.newType("name", true, CommandParamType.RAWTEXT)});
         sets.add(new CommandParameter[]{npc, word("step", "TokaTrainNpcPlace", "place"), CommandParameter.newType("key", CommandParamType.STRING),
                 named("pack", "TokaTrainNpcPack", packs), CommandParameter.newType("name", true, CommandParamType.RAWTEXT)});
         sets.add(new CommandParameter[]{npc, word("step", "TokaTrainNpcDo", "move", "remove"), key});

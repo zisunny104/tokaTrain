@@ -38,6 +38,7 @@ final class NpcCommand {
         try {
             switch (step) {
                 case "list" -> list(sender);
+                case "driver" -> driver(sender, args);
                 case "place" -> place(sender, key, args);
                 case "move", "remove", "service", "name", "title" -> {
                     NpcSettings.Conductor one = settings.conductors().get(key);
@@ -61,6 +62,18 @@ final class NpcCommand {
         all.forEach((key, one) -> plugin.tell(sender, "npc.line", key, one.pack(), one.world(), (int) Math.floor(one.x()),
                 (int) Math.floor(one.y()), (int) Math.floor(one.z()), one.services().isEmpty() ? "-" : String.join(" ", one.services())));
         if (!link.available()) plugin.tell(sender, "npc.noPlugin");
+    }
+
+    /** {@code /train npc driver <pack> [name]} or {@code off}. */
+    private void driver(CommandSender sender, String[] args) throws IOException {
+        if (args.length < 3) {
+            plugin.tell(sender, "npc.usage");
+            return;
+        }
+        boolean off = args[2].equalsIgnoreCase("off");
+        link.settings().driver(off ? "" : args[2], off || args.length < 4 ? "" : String.join(" ", Arrays.copyOfRange(args, 3, args.length)));
+        plugin.tell(sender, off ? "npc.driverOff" : "npc.driverOn");
+        if (!off && !link.available()) plugin.tell(sender, "npc.noPlugin");
     }
 
     private void place(CommandSender sender, String key, String[] args) throws IOException {

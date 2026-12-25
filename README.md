@@ -32,6 +32,10 @@
 | `/train npc name\|title <鍵> <文字\|->` | 名稱、頭銜，`-` 還原 |
 | `/train npc move\|remove <鍵>`、`/train npc list` | 移到腳下、移除、清單 |
 
+**駕駛 NPC**（預設關閉）：`/train npc driver <角色包> [名稱]` 開啟、`/train npc driver off` 關閉。車組以自動方式行駛（發車時駕駛座沒人，例如用指令發車）時，駕駛座顯示這個角色；停車、停靠或退回時移除。它不算駕駛，不影響自動行駛；點它只會說角色包的招呼語。礦車列車沒有駕駛座，不顯示。
+
+**到站反應**：列車停下時，附近 24 格內的 NPC 對旁邊的玩家觸發 `train.arrive`，角色包以 `on: train.arrive` 的 `reactions` 決定做什麼。
+
 一項服務時點一下就執行，多項時開選單。**乘車券**：確認視窗按下確認後，付款與存檔都成功才算購得；取消不說話。一張搭一次、有期限（`ticket.price`、`ticket.days`、`ticket.max-held`），依玩家存在 `tickets.yml`，不是物品。扣款後伺服器中斷或存檔失敗的，會自動退款，不會重扣。
 
 這些動作（`train.fare`、`train.ticket`、`train.run`，參數 `route`、`cars`）也可寫在任何角色包裡；叫車需 `tokatrain.use`，同一位玩家每 `npc.run-cooldown` 秒一次。
