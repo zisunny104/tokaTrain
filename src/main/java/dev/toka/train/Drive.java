@@ -361,7 +361,4 @@ final class Drive {
     }
 
     /** The rails under the set from tail to head, to set off again from here. */
-    List<Track.Pos> under() {
-        return List.copyOf(blocks.subList((int) position, (int) position + length));
-    }
 }

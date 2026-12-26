@@ -55,10 +55,6 @@ final class Train {
         stops.merge(distance, ticks, Integer::max);
     }
 
-    void stops(Map<Double, Integer> all) {
-        all.forEach(this::stop);
-    }
-
     void destination(Track.Pos pos, double distance) {
         destination = pos;
         arrival = distance;

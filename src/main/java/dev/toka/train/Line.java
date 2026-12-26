@@ -44,10 +44,6 @@ final class Line {
         return points.size();
     }
 
-    Point point(int index) {
-        return points.get(index);
-    }
-
     double distanceOf(int index) {
         return distances.get(index);
     }

@@ -23,7 +23,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Cars standing as real blocks, one set at a time while they are being tried out. A set shown by entities can drive off:
+ * One set of cars, standing as real blocks. A set shown by entities, as every new one is, can drive off:
  * its blocks are taken away, the rails put back, and the entities and whoever sits in them move along the line. It is then
  * in one of two states: running, or halted, which is at a stand anywhere on the line, still as entities, free to get off
  * and board. Only parking, where the line lets it stand, builds the blocks again. The floor takes the place of the rail

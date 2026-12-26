@@ -95,7 +95,7 @@ part:
   up: "（升 ${0}）"
   down: "（降 ${0}）"
 pick:
-  on: "§a選點模式：破壞方塊＝pos1（起點），點擊方塊＝pos2（終點）。面向決定行進方向；方塊不會真的被破壞。結束用 /train build confirm 或 cancel。"
+  "on": "§a選點模式：破壞方塊＝pos1（起點），點擊方塊＝pos2（終點）。面向決定行進方向；方塊不會真的被破壞。結束用 /train build confirm 或 cancel。"
   first: "§bpos1 §f${0} ${1} ${2}，朝${3}。"
   second: "§bpos2 §f${0} ${1} ${2}，朝${3}。"
 cmd:

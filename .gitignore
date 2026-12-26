@@ -35,3 +35,6 @@ Thumbs.db
 # Project specific
 run/
 config.local.yml
+
+# Python
+__pycache__/

@@ -42,12 +42,12 @@
 
 ## 車組
 
-停站用的實體方塊車廂，本身不會行駛（會行駛的是下節的實體外觀車廂）。可同時放多組。每節車身 11 格加兩端各 1 格連接，寬 3；地板放在鐵軌那一層（站上去比鐵軌高一格），地板以上含車頂三格；側面兩個門各寬兩格。多節相接時中間可以走通，整組兩端封閉。
+停靠時是方塊車廂，外觀由實體顯示；行駛時方塊收起，只剩實體。可同時放多組。每節車身 11 格加兩端各 1 格連接，寬 3；地板放在鐵軌那一層（站上去比鐵軌高一格），地板以上含車頂三格；側面兩個門各寬兩格。多節相接時中間可以走通，整組兩端封閉。
 
-1. 站在車站（連續的充能鐵軌）任一格，面向車頭或車尾方向，車廂會置中停靠；車站比列車短（標準車每節 13 格、加長車 15 格）也能放，超出的部分在站外。不在充能鐵軌上，或 `powered-rails` 為 false 時，從腳下往前放。
+1. 站在鐵軌上，面向車尾要延伸的方向，從腳下往前放（標準車每節 13 格、加長車 15 格）。`car-stations: true` 時站在車站（連續的充能鐵軌）任一格會置中停靠；車站比列車短也能放，超出的部分在站外。
 2. 鐵軌要直且平，上方淨空。地板會暫時取代中間的鐵軌，收回時放回；兩側原本就有的方塊保留。車組停著時，礦車列車無法通過。
 3. `/train place [節數]` 放置；`/train open left|right|both|front|rear`、`/train close` 開關門（左右以車頭方向為準；`front`、`rear` 是整組頭尾的端門，`close` 全部關上）。
-4. `/train remove`收回。位置記在 `car.yml`，重啟後仍可收回。
+4. `/train remove` 收回。位置記在 `car.yml`，重啟後仍可收回。
 
 車廂方塊不能破壞或開關。
 
@@ -153,7 +153,7 @@ seat-height: 1.5
 
 兩款車身均寬 3 格，每側兩道雙格車門。`service` 尺寸與 `standard` 相同，車門只有一格寬，供工程車使用。兩端各有一個駕駛座（單端車型只有首節）。車門位置、座位、車鉤及轉向架隨車身切換。未指定 `body` 時使用 `standard`。車組放置後固定車身，變更車身需收回再放置。
 
-`pantograph` 控制集電弓，`click-doors` 控制點擊開門（有人坐在駕駛座或列車在線上時，車門由列車接管，點門打不開），`door-seconds` 設定點擊開門後的關門秒數，範圍 0 至 3600，0 表示不自動關門。`seat-height` 設定座位高度，範圍 1 至 2 格。省略這四項時沿用全服設定。
+`pantograph` 控制集電弓，`click-doors` 控制點擊開門（有人坐在駕駛座或列車在線上時，車門由列車接管，點門打不開），`door-seconds` 設定點擊開門後的關門秒數，範圍 0 至 3600，0 表示不自動關門。`seat-height` 設定座位高度，範圍 1 至 2 格。省略這四項時沿用全服設定。`double-cab` 設定單節時是否兩端都有駕駛座。
 
 `/train list` 列出所有車組與編號。開關門、發車、停靠、換端、退回、併結、解編與收回可在指令最後加編號，例如 `/train remove 2`、`/train open left 2`，主控台也能用；不加編號只找身邊 16 格內的車組。管理選單的「車組管理」提供相同操作，`status.json` 的 `sets` 列出車組。
 
@@ -196,7 +196,8 @@ seat-height: 1.5
 | `/train start\|stop\|turn\|back` | 發車、停靠、換端、退回可停靠處 | `tokatrain.admin` |
 | `/train couple\|uncouple\|remove` | 併結、解編、收回 | `tokatrain.admin` |
 | `/train switch add [編號]`、`remove <編號>`、`list` | 登記、移除、列出道岔，見[道岔](#道岔) | `tokatrain.admin` |
-| `/train build …` | 鋪軌輔助，見下節 | `tokatrain.admin` |
+| `/train build …` | 鋪軌輔助，見[鋪軌輔助](#鋪軌輔助) | `tokatrain.admin` |
+| `/train npc …` | 列車長等角色，見 [NPC](#npc需-tokanpc) | `tokatrain.admin` |
 | `/train admin`、`reload` | 管理視窗、重新讀取 | `tokatrain.admin` |
 | `/train help [頁碼]` | 上下車、駕駛與道岔說明 | `tokatrain.use` |
 | `/cart help`、`list` | 說明；路線與行駛中的礦車列車 | `tokatrain.use` |
@@ -205,7 +206,7 @@ seat-height: 1.5
 | `/cart run <路線> [節數]`、`schedule <路線> <秒\|off> [節數]` | 發車、定時發車 | `tokatrain.admin` |
 | `/cart info`、`rename`、`delete`、`status`、`clear` | 路線管理與狀態 | `tokatrain.admin` |
 
-建立呼叫告示牌需要 `tokaSigns.type.cart`；道岔告示牌需要 `tokaSigns.type.train`（預設只有 OP）。遊戲內教學在 `/sign guide`。
+建立呼叫告示牌需要 `tokaSigns.type.cart`；道岔告示牌需要 `tokaSigns.type.train`（預設只有 OP）。遊戲內教學在 `/sign menu`。`tokatrain.free` 免車資，預設不給任何人；`tokatrain.use` 預設所有人。
 
 Tab 會補全子指令、車型與路線名稱。
 
@@ -275,7 +276,6 @@ Tab 會補全子指令、車型與路線名稱。
 
 - 只在已載入的區塊行駛。
 - 臨時呼叫的列車依行駛當下的岔道方向；錄製的路線依錄製時走過的方向。
-- 尚無乘車券。
 
 ## 依賴
 
@@ -289,9 +289,11 @@ Tab 會補全子指令、車型與路線名稱。
 
 | 項目 | 用途 |
 | --- | --- |
+| BoundingBoxAPI | 鋪軌規劃的外框 |
 | tokaDisplay | 頂端狀態列 |
 | tokaEconomy | 車資（沒有時免費） |
 | tokaLand | 經過領地的提示 |
+| tokaNPC | 列車長、售票等角色與駕駛 NPC |
 | tokaSigns | 呼叫告示牌、道岔告示牌 |
 
 jar 內已包含，不需另外安裝：tokaI18n（GPL-3.0）、SnakeYAML（Apache-2.0）。

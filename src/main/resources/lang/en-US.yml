@@ -95,7 +95,7 @@ part:
   up: " (up ${0})"
   down: " (down ${0})"
 pick:
-  on: "§aPicking: break a block for pos1 (start), click one for pos2 (end). The way you face is the way the line runs; nothing is really broken. Finish with /train build confirm or cancel."
+  "on": "§aPicking: break a block for pos1 (start), click one for pos2 (end). The way you face is the way the line runs; nothing is really broken. Finish with /train build confirm or cancel."
   first: "§bpos1 §f${0} ${1} ${2}, ${3}."
   second: "§bpos2 §f${0} ${1} ${2}, ${3}."
 cmd:
